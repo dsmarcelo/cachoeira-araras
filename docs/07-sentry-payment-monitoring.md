@@ -123,7 +123,9 @@ O que é monitorado:
 - `preference_id` ou `payment_id` ausentes;
 - preferência não encontrada;
 - pagamento não encontrado;
-- pagamento aprovado, mas voucher não confirmado.
+- pagamento aprovado, mas voucher não confirmado;
+- falha inesperada ao carregar o voucher, capturada antes de exibir a tela de recuperação;
+- erro de renderização nas páginas de `/pagamento` (`src/app/(client)/pagamento/error.tsx`).
 
 ### 4) Confirmação do voucher
 

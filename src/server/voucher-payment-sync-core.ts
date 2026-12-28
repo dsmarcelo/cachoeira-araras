@@ -5,11 +5,35 @@ import type {
   VoucherPaymentResult,
 } from "./voucher-payment-confirmation.ts";
 
-type SyncResult = {
+export type SyncResult = {
   voucher: Voucher;
   payment: PaymentResponse | null;
   syncError: "unavailable" | "invalid_payment" | null;
 };
+
+/**
+ * Syncs one voucher, then rereads it because a redeem/delete action may finish
+ * while the payment request is in flight. If the reread fails, the synced
+ * voucher is kept and the result is flagged so callers warn it may be stale.
+ */
+export async function syncAndReloadVoucher(
+  voucher: Voucher,
+  dependencies: {
+    sync: (voucher: Voucher) => Promise<SyncResult>;
+    reload: (code: string) => Promise<Voucher | null>;
+    onError: (error: unknown, code: string) => void;
+  },
+): Promise<SyncResult> {
+  const result = await dependencies.sync(voucher);
+  try {
+    const current = await dependencies.reload(voucher.code);
+    return { ...result, voucher: current ?? result.voucher };
+  } catch (error) {
+    dependencies.onError(error, voucher.code);
+    // An invalid payment must stay invalid: "unavailable" would show the voucher.
+    return { ...result, syncError: result.syncError ?? "unavailable" };
+  }
+}
 
 export async function syncDisplayedVoucherPage(
   vouchers: Voucher[],

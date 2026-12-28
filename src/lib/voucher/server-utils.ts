@@ -12,6 +12,7 @@ export async function confirmVoucherPayment(
   );
   if (
     !result ||
+    result.loadError ||
     result.voucher.status === "pending" ||
     !result.voucher.payment_id
   )

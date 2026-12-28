@@ -75,15 +75,32 @@ function applyPaymentFlowScope(
   }
 }
 
+/** Reports a payment error. Never throws, so it is safe in recovery paths. */
 export function capturePaymentFlowException(
   error: unknown,
   step: PaymentFlowStep,
   context?: PaymentFlowContext,
 ) {
-  Sentry.withScope((scope) => {
-    applyPaymentFlowScope(scope, step, context);
-    Sentry.captureException(error);
-  });
+  try {
+    Sentry.withScope((scope) => {
+      applyPaymentFlowScope(scope, step, context);
+      Sentry.captureException(error);
+    });
+  } catch {
+    console.error(`Failed to report payment error at step "${step}"`);
+  }
+}
+
+/**
+ * Waits up to two seconds for queued events to be sent, before a serverless
+ * response ends and the runtime may be frozen. Never rejects.
+ */
+export async function flushPaymentFlowEvents() {
+  try {
+    await Sentry.flush(2000);
+  } catch {
+    console.error("Failed to flush payment events");
+  }
 }
 
 export function capturePaymentFlowMessage(
