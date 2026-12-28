@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { removeRequestIdentifiers, sanitizeError } from "./payment-privacy";
 
 type Primitive = string | number | boolean;
 type PaymentFlowContext = Record<string, unknown>;
@@ -75,32 +76,45 @@ function applyPaymentFlowScope(
   }
 }
 
-/** Reports a payment error. Never throws, so it is safe in recovery paths. */
 export function capturePaymentFlowException(
   error: unknown,
   step: PaymentFlowStep,
   context?: PaymentFlowContext,
 ) {
-  try {
-    Sentry.withScope((scope) => {
-      applyPaymentFlowScope(scope, step, context);
-      Sentry.captureException(error);
-    });
-  } catch {
-    console.error(`Failed to report payment error at step "${step}"`);
-  }
+  Sentry.withScope((scope) => {
+    applyPaymentFlowScope(scope, step, context);
+    Sentry.captureException(error);
+  });
 }
 
 /**
- * Waits up to two seconds for queued events to be sent, before a serverless
- * response ends and the runtime may be frozen. Never rejects.
+ * Reports a failure on the voucher pages without anything that could open the
+ * voucher. Never pass a preference id or voucher code in the context.
+ * Never throws, so it is safe while rendering a recovery screen.
  */
-export async function flushPaymentFlowEvents() {
+export function capturePaymentReturnException(
+  error: unknown,
+  context: {
+    lookupType?: "code" | "preference";
+    paymentId?: string;
+    digest?: string;
+  },
+) {
   try {
-    await Sentry.flush(2000);
+    Sentry.withScope((scope) => {
+      applyPaymentFlowScope(scope, "payment_return", context);
+      // Scope processors run after the SDK has attached the request data.
+      scope.addEventProcessor(removeRequestIdentifiers);
+      Sentry.captureException(sanitizeError(error));
+    });
   } catch {
-    console.error("Failed to flush payment events");
+    console.error("Failed to report payment return error");
   }
+}
+
+/** Waits up to two seconds for queued events. Call it outside the response path. */
+export async function flushPaymentFlowEvents() {
+  await Sentry.flush(2000);
 }
 
 export function capturePaymentFlowMessage(

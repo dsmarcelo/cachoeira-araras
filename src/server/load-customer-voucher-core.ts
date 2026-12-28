@@ -6,6 +6,13 @@ export type CustomerVoucherIdentifier =
   | { code: string }
   | { preferenceId: string };
 
+// The preference id and voucher code open the voucher page, so neither may be
+// added here: this is sent to error monitoring.
+type LoadErrorContext = {
+  lookupType: "code" | "preference";
+  paymentId?: string;
+};
+
 type Dependencies = {
   findByCode: (code: string) => Promise<Voucher | null>;
   findByPreferenceId: (preferenceId: string) => Promise<Voucher | null>;
@@ -16,19 +23,18 @@ type Dependencies = {
     fresh: boolean,
   ) => Promise<SyncResult>;
   onPreferenceError: (error: unknown, preferenceId: string) => void;
-  /** Reports an unexpected failure. Must never reject. */
-  onLoadError: (
-    error: unknown,
-    context: Record<string, string>,
-  ) => Promise<void>;
+  captureLoadError: (error: unknown, context: LoadErrorContext) => void;
+  flushEvents: () => Promise<void>;
+  /** Runs a task once the response is sent, so reporting never delays it. */
+  runAfterResponse: (task: () => Promise<void>) => void;
   /** Rethrows framework control-flow errors (redirect, notFound, ...). */
   rethrowControlFlow: (error: unknown) => void;
 };
 
 /**
  * Builds the loader behind every customer voucher page. It resolves to `null`
- * only when the link is invalid or the voucher does not exist, and to
- * `{ loadError: true }` when we could not find out.
+ * when the link is invalid, unverifiable or matches no voucher, and to
+ * `{ loadError: true }` when an unexpected error kept us from finding out.
  */
 export function createCustomerVoucherLoader(dependencies: Dependencies) {
   async function load(
@@ -52,16 +58,17 @@ export function createCustomerVoucherLoader(dependencies: Dependencies) {
     if (preference && preference.external_reference !== voucher.code)
       return null;
     const result = await dependencies.syncPayment(voucher, paymentId, true);
-    if (result.syncError === "invalid_payment" || result.voucher.deletedAt)
-      return null;
     // Short voucher codes alone cannot grant access to customer details when
-    // the payment link cannot be verified. A previously stored payment id can.
+    // Mercado Pago is unavailable. A previously stored payment id can. The result
+    // is the same as for an unknown code, so it does not reveal which codes exist.
     if (
       "code" in identifier &&
       result.syncError === "unavailable" &&
       paymentId !== voucher.payment_id
     )
-      return { loadError: true as const };
+      return null;
+    if (result.syncError === "invalid_payment" || result.voucher.deletedAt)
+      return null;
     return {
       ...result,
       loadError: false as const,
@@ -73,6 +80,22 @@ export function createCustomerVoucherLoader(dependencies: Dependencies) {
     };
   }
 
+  /** Reporting is best effort: it must never replace the recovery screen. */
+  function report(error: unknown, context: LoadErrorContext) {
+    try {
+      dependencies.captureLoadError(error, context);
+      dependencies.runAfterResponse(async () => {
+        try {
+          await dependencies.flushEvents();
+        } catch {
+          console.error("Failed to flush voucher load error");
+        }
+      });
+    } catch {
+      console.error("Failed to report voucher load error");
+    }
+  }
+
   return async function loadCustomerVoucher(
     identifier: CustomerVoucherIdentifier,
     paymentId?: string,
@@ -81,10 +104,8 @@ export function createCustomerVoucherLoader(dependencies: Dependencies) {
       return await load(identifier, paymentId);
     } catch (error) {
       dependencies.rethrowControlFlow(error);
-      await dependencies.onLoadError(error, {
-        ...("code" in identifier
-          ? { voucherCode: identifier.code }
-          : { preferenceId: identifier.preferenceId }),
+      report(error, {
+        lookupType: "code" in identifier ? "code" : "preference",
         ...(paymentId && { paymentId }),
       });
       return { loadError: true as const };

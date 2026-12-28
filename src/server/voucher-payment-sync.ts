@@ -2,7 +2,6 @@ import "server-only";
 import type { Voucher } from "@prisma/client";
 import {
   createVoucherPaymentSync,
-  syncAndReloadVoucher,
   syncDisplayedVoucherPage,
 } from "./voucher-payment-sync-core";
 import { db } from "./db";
@@ -14,10 +13,6 @@ import { confirmVoucherPaymentByCode, findVoucherByCode } from "./voucher";
 import { sendPaymentConversionEvents } from "./payment-conversion-events";
 import { capturePaymentFlowException } from "@/lib/sentry/payment";
 
-function reportSyncError(error: unknown, voucherCode: string) {
-  capturePaymentFlowException(error, "confirm_voucher", { voucherCode });
-}
-
 // Bounded cooldown and concurrency are per process. Atomic database confirmation
 // remains the authority across processes; no schema migration is needed.
 const sync = createVoucherPaymentSync({
@@ -25,7 +20,10 @@ const sync = createVoucherPaymentSync({
   searchPayments: searchMercadoPagoPaymentsByExternalReference,
   confirmPayment: confirmVoucherPaymentByCode,
   sendConversionEvents: sendPaymentConversionEvents,
-  onError: reportSyncError,
+  onError: (error, code) =>
+    capturePaymentFlowException(error, "confirm_voucher", {
+      voucherCode: code,
+    }),
 });
 
 export async function syncVoucherPayment(
@@ -33,11 +31,10 @@ export async function syncVoucherPayment(
   paymentId?: string,
   fresh = false,
 ) {
-  return await syncAndReloadVoucher(voucher, {
-    sync: (current) => sync(current, paymentId, fresh),
-    reload: findVoucherByCode,
-    onError: reportSyncError,
-  });
+  const result = await sync(voucher, paymentId, fresh);
+  // A redeem/delete action may finish while the payment request is in flight.
+  const current = await findVoucherByCode(voucher.code);
+  return { ...result, voucher: current ?? result.voucher };
 }
 
 export async function syncDisplayedVouchers(vouchers: Voucher[]) {
