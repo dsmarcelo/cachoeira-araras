@@ -8,11 +8,9 @@ import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  getVoucherLookupErrorMessage,
-  useVoucherPaymentRecovery,
-} from "@/hooks/use-vouchers";
+import { getVoucherLookupErrorMessage } from "@/hooks/use-vouchers";
 import { voucherLookupSchema } from "@/lib/voucher/types";
+import { api, type RouterOutputs } from "@/trpc/react";
 
 import { addCookieVoucher } from "../lib";
 
@@ -25,10 +23,12 @@ export default function VoucherPhoneConfirmation({
   onBack,
 }: {
   code: string;
-  onConfirmed: (phone: string) => void;
+  onConfirmed: (
+    result: RouterOutputs["voucher"]["reconcilePublicPaymentStatus"],
+  ) => void;
   onBack: () => Promise<void>;
 }) {
-  const { refreshPayment } = useVoucherPaymentRecovery();
+  const { client } = api.useUtils();
   const [lookupError, setLookupError] = useState<string | null>(null);
   const {
     register,
@@ -42,9 +42,12 @@ export default function VoucherPhoneConfirmation({
   async function onSubmit({ phone }: z.infer<typeof phoneSchema>) {
     setLookupError(null);
     try {
-      await refreshPayment({ code, phone });
+      const result = await client.voucher.reconcilePublicPaymentStatus.mutate({
+        code,
+        phone,
+      });
       await addCookieVoucher(code, phone);
-      onConfirmed(phone);
+      onConfirmed(result);
     } catch (error) {
       setLookupError(getVoucherLookupErrorMessage(error));
     }

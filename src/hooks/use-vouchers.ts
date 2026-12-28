@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 import { TRPCClientError } from "@trpc/client";
 import type { AppRouter } from "@/server/api/root";
 import { api, type RouterInputs } from "@/trpc/react";
@@ -24,31 +24,6 @@ export function getVoucherLookupErrorMessage(error: unknown) {
 
 function isTRPCClientError(error: unknown): error is TRPCClientError<AppRouter> {
   return error instanceof TRPCClientError;
-}
-
-export function useVoucherPaymentRecovery() {
-  const utils = api.useUtils();
-  const refreshPayment = useCallback(
-    async (access: RouterInputs["voucher"]["getPublicStatusByCode"]) => {
-      const result =
-        await utils.client.voucher.reconcilePublicPaymentStatus.mutate(access);
-      if (result.status === "paid") return { ...result, exists: true };
-      const voucher =
-        await utils.client.voucher.getPublicStatusByCode.mutate(access);
-      if (!voucher) return { ...result, exists: false };
-      const preference = await utils.mercadopago.getPublicPreference.fetch({
-        preference_id: voucher.preference_id,
-      });
-      return {
-        ...result,
-        exists: true,
-        voucherStatus: voucher.status,
-        checkoutUrl: preference.init_point,
-      };
-    },
-    [utils],
-  );
-  return { refreshPayment };
 }
 
 function useRefreshSummaries(updatedCount: number, dataUpdatedAt: number) {

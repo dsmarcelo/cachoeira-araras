@@ -2,11 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api } from "@/trpc/server";
-import {
-  parseSavedVoucher,
-  serializeSavedVoucher,
-  type SavedVoucher,
-} from "@/lib/voucher/saved-voucher";
+import { serializeSavedVoucher } from "@/lib/voucher/saved-voucher";
 import { type VoucherSchema } from "@/lib/voucher/types";
 import { formateDateDayMonthYear, formatPhone, formatToBRL } from "@/lib/utils";
 import { formatVoucherUrl } from "@/lib/utils/utils";
@@ -63,13 +59,6 @@ export async function addCookieVoucher(code: string, phone: string) {
     path: "/",
     maxAge: 60 * 60 * 24 * 40,
   });
-}
-
-export async function getCookieVoucher(): Promise<SavedVoucher | null> {
-  // Awaiting `cookies()` is required in Next.js 16 and keeps this helper safe
-  // to call from Server Components, Server Actions, and Route Handlers.
-  const cookieStore = await cookies();
-  return parseSavedVoucher(cookieStore.get("voucher")?.value);
 }
 
 export async function deleteCookieVoucher() {

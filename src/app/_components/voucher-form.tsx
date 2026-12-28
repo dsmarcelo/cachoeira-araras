@@ -1,29 +1,17 @@
 "use client";
 import { api } from "@/trpc/react";
-import {
-  getVoucherLookupErrorCode,
-  getVoucherLookupErrorMessage,
-  useVoucherPaymentRecovery,
-} from "@/hooks/use-vouchers";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useSavedVoucher } from "@/hooks/use-saved-voucher";
+import React, { useEffect, useState } from "react";
 import type { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useRouter } from "next/navigation";
-import type { SavedVoucher } from "@/lib/voucher/saved-voucher";
 import { voucherFormSchema } from "@/lib/voucher/types";
 import { cn, formatPhone } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
-import {
-  addCookieVoucher,
-  deleteCookieVoucher,
-  getCookieVoucher,
-} from "../lib";
-import VoucherCreatedCard from "./voucher-created-card";
-import VoucherPhoneConfirmation from "./voucher-phone-confirmation";
+import SavedVoucherView from "./saved-voucher-view";
 import { CalendarIcon, ChevronRight, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -41,18 +29,10 @@ export default function VoucherForm({
 }: {
   testMode?: boolean;
 }) {
-  const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [voucher, setVoucher] = useState<SavedVoucher | null>(null);
-  // Code of a voucher bought on this page, which stays on screen if a refresh fails.
-  const createdCodeRef = useRef<string | null>(null);
-  const [init_point, setInitPoint] = useState("");
-  const [payment_sucess_url, setPaymentSuccessUrl] = useState("");
+  const savedVoucher = useSavedVoucher();
   const [referrerURL, setReferrerURL] = useState<string | null>(null);
-
-  const { refreshPayment } = useVoucherPaymentRecovery();
-  const [paymentStatusError, setPaymentStatusError] = useState<string | null>(null);
 
   // Get all settings from database using a single query
   const settingsQuery = api.settings.getAll.useQuery();
@@ -67,68 +47,9 @@ export default function VoucherForm({
     "enable.voucher.buy": enableVoucherBuy = true,
   } = settingsQuery.data ?? {};
 
-  const forgetVoucher = useCallback(async () => {
-    await deleteCookieVoucher();
-    setVoucher(null);
-    setInitPoint("");
-    setPaymentSuccessUrl("");
-  }, []);
-
-  const checkPaymentStatus = useCallback(
-    async (code: string, phone: string) => {
-      setPaymentStatusError(null);
-      try {
-        const reconciliation = await refreshPayment({ code, phone });
-        if (reconciliation.syncWarning) setPaymentStatusError(reconciliation.syncWarning);
-        if (reconciliation.status === "paid" && reconciliation.successUrl) {
-          setPaymentSuccessUrl(reconciliation.successUrl);
-          return;
-        }
-        if (!reconciliation.exists) return await forgetVoucher();
-        if (reconciliation.checkoutUrl) setInitPoint(reconciliation.checkoutUrl);
-      } catch (error) {
-        // The saved voucher no longer exists, so stop asking for it.
-        if (
-          getVoucherLookupErrorCode(error) === "NOT_FOUND" &&
-          createdCodeRef.current !== code
-        ) {
-          return await forgetVoucher();
-        }
-        throw error;
-      }
-    },
-    [refreshPayment, forgetVoucher],
-  );
-
   useEffect(() => {
     setReferrerURL(document.referrer || null);
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function refreshPayment() {
-      try {
-        if (!voucher) {
-          // Setting it runs this effect again, which checks the payment.
-          const saved = await getCookieVoucher();
-          if (!cancelled && saved) setVoucher(saved);
-          return;
-        }
-        if (voucher.phone !== null) await checkPaymentStatus(voucher.code, voucher.phone);
-      } catch (error) {
-        if (!cancelled) setPaymentStatusError(getVoucherLookupErrorMessage(error));
-      }
-    }
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible") void refreshPayment();
-    }
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    void refreshPayment();
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [voucher, checkPaymentStatus]);
 
   type FormSchema = z.infer<typeof voucherFormSchema>;
   const startCheckout = api.voucher.startCheckout.useMutation();
@@ -159,10 +80,6 @@ export default function VoucherForm({
     return value.replace(/\D/g, "");
   }
 
-  function redirectToPayment() {
-    router.push(init_point);
-  }
-
   async function onSubmit(data: FormSchema) {
     // Guard against disabled feature flags
     if (!enableVoucherBuy && (data.adults > 0 || data.elderly > 0)) {
@@ -190,10 +107,10 @@ export default function VoucherForm({
         testMode,
         referrerUrl: referrerURL,
       });
-      createdCodeRef.current = checkout.code;
-      setVoucher({ code: checkout.code, phone: data.phone });
-      await addCookieVoucher(checkout.code, data.phone);
-      setInitPoint(checkout.initPoint);
+      await savedVoucher.rememberPurchase(
+        { code: checkout.code, phone: data.phone },
+        checkout.initPoint,
+      );
       setIsLoading(false);
     } catch (error) {
       console.error(error);
@@ -208,29 +125,9 @@ export default function VoucherForm({
     }
   }
 
-  if (voucher?.phone === null) {
+  if (savedVoucher.voucher) {
     return (
-      <VoucherPhoneConfirmation
-        code={voucher.code}
-        onConfirmed={(phone) => setVoucher({ code: voucher.code, phone })}
-        onBack={forgetVoucher}
-      />
-    );
-  }
-
-  if (voucher && (init_point || payment_sucess_url)) {
-    return (
-      <div>
-        {paymentStatusError && <p role="alert" className="text-center text-primary-100">{paymentStatusError}</p>}
-        <VoucherCreatedCard
-          code={voucher.code}
-          phone={voucher.phone}
-          init_point={init_point}
-          redirectToPayment={redirectToPayment}
-          onClear={() => setVoucher(null)}
-          payment_success_url={payment_sucess_url}
-        />
-      </div>
+      <SavedVoucherView voucher={savedVoucher.voucher} saved={savedVoucher} />
     );
   }
 
@@ -252,7 +149,7 @@ export default function VoucherForm({
   return (
     <div className="mx-auto w-full bg-dark-blue">
       <div className="border-none bg-dark-blue p-4 text-primary-50">
-        {paymentStatusError && <p role="alert" className="text-center text-primary-100">{paymentStatusError}</p>}
+        {savedVoucher.warning && <p role="alert" className="text-center text-primary-100">{savedVoucher.warning}</p>}
         <form
           onSubmit={handleSubmit(onSubmit)}
           className="grid gap-4 [&_input]:h-12 [&_input]:bg-primary-50 [&_label]:text-base [&_label]:leading-none"

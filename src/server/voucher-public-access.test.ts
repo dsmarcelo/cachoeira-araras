@@ -23,18 +23,33 @@ const tooMany = {
 };
 
 function setup(voucher: Voucher | null, synced: Partial<Voucher> = {}) {
-  const calls = { sync: 0 };
+  const calls = { find: 0, sync: 0, checkout: 0 };
   const access = createVoucherPublicAccess({
     limiter: createAttemptLimiter(),
-    findVoucher: async (code) => (voucher?.code === code ? voucher : null),
+    findVoucher: async (code) => {
+      calls.find += 1;
+      return voucher?.code === code ? voucher : null;
+    },
     syncPayment: async (match) => {
       calls.sync += 1;
       return { voucher: { ...match, ...synced }, syncError: null };
     },
     formatSuccessUrl: (preferenceId, paymentId) =>
       `/pago/${preferenceId}/${paymentId}`,
+    getCheckoutUrl: async (preferenceId) => {
+      calls.checkout += 1;
+      return `/checkout/${preferenceId}`;
+    },
   });
   return { access, calls };
+}
+
+function rejectsWith(expected: typeof notFound) {
+  return (error: unknown) => {
+    assert.ok(error instanceof TRPCError);
+    assert.deepEqual({ code: error.code, message: error.message }, expected);
+    return true;
+  };
 }
 
 await test("normalizes phones with and without the country code", () => {
@@ -115,58 +130,100 @@ await test("gives every no-match case the same response without a payment lookup
 
   for (const [name, [voucher, typedPhone]] of Object.entries(cases)) {
     const { access, calls } = setup(voucher);
-    const input = { code: "a1b2", phone: typedPhone, clientIp };
-    assert.equal(await access.getStatus(input), null, name);
-    await assert.rejects(access.reconcilePayment(input), (error) => {
-      assert.ok(error instanceof TRPCError);
-      assert.deepEqual({ code: error.code, message: error.message }, notFound, name);
-      return true;
-    });
-    assert.equal(calls.sync, 0, name);
+    const input = { code: "a1b2", phone: typedPhone };
+    await assert.rejects(
+      access.reconcilePayment({ ...input, clientIp }),
+      rejectsWith(notFound),
+      name,
+    );
+    await assert.rejects(
+      access.refreshSaved(JSON.stringify(input), clientIp),
+      rejectsWith(notFound),
+      name,
+    );
+    assert.deepEqual(calls, { find: 2, sync: 0, checkout: 0 }, name);
   }
 });
 
-await test("returns pending and paid vouchers when code and phone match", async () => {
-  const input = { code: "a1b2", phone: "+55 (11) 99999-9999", clientIp };
-  const pending = setup(pendingVoucher({ payment_id: null }));
-  assert.deepEqual(await pending.access.getStatus(input), {
-    payment_id: null,
-    preference_id: "preference-1",
-    status: "pending",
-  });
-  assert.equal((await pending.access.reconcilePayment(input)).status, "pending");
+await test("offers checkout only for a pending voucher, typed or saved", async () => {
+  const input = { code: "a1b2", phone: "+55 (11) 99999-9999" };
+  const cases = [
+    [{ payment_id: null }, { type: "pending", url: "/checkout/preference-1" }, 1],
+    [{ status: "valid", payment_id: null }, { type: "no-pending-payment" }, 0],
+    [{ status: "redeemed", payment_id: null }, { type: "no-pending-payment" }, 0],
+    [{ status: "valid", payment_id: "456" }, { type: "paid", url: "/pago/preference-1/456" }, 0],
+  ] satisfies [Partial<Voucher>, object, number][];
 
-  const paid = setup(pendingVoucher(), { status: "valid", payment_id: "456" });
-  assert.deepEqual(await paid.access.reconcilePayment(input), {
-    checkoutUrl: null,
-    status: "paid",
-    successUrl: "/pago/preference-1/456",
-    syncWarning: null,
-  });
+  for (const [synced, outcome, checkouts] of cases) {
+    const { access, calls } = setup(pendingVoucher(), synced);
+    const expected = { code: "a1b2", syncWarning: null, ...outcome };
+    const typed = await access.reconcilePayment({ ...input, clientIp });
+    assert.deepEqual(typed, expected);
+    assert.equal(calls.checkout, checkouts);
+
+    const saved = await access.refreshSaved(JSON.stringify(input), clientIp);
+    assert.deepEqual(saved, expected);
+    assert.ok(!/9999|phone/.test(JSON.stringify(saved)), "no phone in the result");
+  }
 });
 
-await test("shares failed attempts between both lookups and never counts successes", async () => {
+await test("treats a voucher removed during the check as not found", async () => {
+  const { access, calls } = setup(pendingVoucher(), { deletedAt: new Date() });
+  await assert.rejects(
+    access.reconcilePayment({ code: "a1b2", phone, clientIp }),
+    rejectsWith(notFound),
+  );
+  assert.equal(calls.checkout, 0);
+});
+
+await test("asks for the phone when the cookie has only the code", async () => {
+  const { access, calls } = setup(pendingVoucher({ code: "1234" }));
+  assert.deepEqual(await access.refreshSaved("1234", clientIp), {
+    type: "phone-needed",
+    code: "1234",
+  });
+  assert.deepEqual(await access.refreshSaved(undefined, clientIp), { type: "none" });
+  assert.equal(calls.find, 0);
+});
+
+await test("rejects a tampered cookie without a lookup", async () => {
   const { access, calls } = setup(pendingVoucher());
-  const right = { code: "a1b2", phone, clientIp };
-  const wrong = { ...right, phone: "11988888888" };
-
-  for (let i = 0; i < 30; i += 1) await access.reconcilePayment(right);
-  for (let i = 0; i < 5; i += 1) {
-    await access.getStatus(wrong);
-    await assert.rejects(access.reconcilePayment(wrong), notFound);
+  for (const cookie of [
+    '{"code":',
+    '{"code":1234,"phone":"11999999999"}',
+    `{"code":"${"a".repeat(500)}","phone":"${phone}"}`,
+    '{"code":"a1\\u0000","phone":"11999999999"}',
+    "[]",
+  ]) {
+    await assert.rejects(access.refreshSaved(cookie, clientIp), rejectsWith(notFound), cookie);
   }
-  await assert.rejects(access.getStatus(right), tooMany);
-  await assert.rejects(access.reconcilePayment(right), tooMany);
+  assert.equal(calls.find, 0);
+});
+
+await test("shares failed attempts between typed and saved lookups and never counts successes", async () => {
+  const { access, calls } = setup(pendingVoucher());
+  const right = { code: "a1b2", phone };
+  const wrong = { code: "a1b2", phone: "11988888888" };
+
+  for (let i = 0; i < 30; i += 1) await access.refreshSaved(JSON.stringify(right), clientIp);
+  for (let i = 0; i < 5; i += 1) {
+    await assert.rejects(access.refreshSaved(JSON.stringify(wrong), clientIp), rejectsWith(notFound));
+    await assert.rejects(access.reconcilePayment({ ...wrong, clientIp }), rejectsWith(notFound));
+  }
+  await assert.rejects(access.refreshSaved(JSON.stringify(right), clientIp), rejectsWith(tooMany));
+  await assert.rejects(access.reconcilePayment({ ...right, clientIp }), rejectsWith(tooMany));
   assert.equal(calls.sync, 30);
-  assert.ok(await access.getStatus({ ...right, clientIp: "192.0.2.9" }));
+  assert.ok(await access.reconcilePayment({ ...right, clientIp: "192.0.2.9" }));
 });
 
 await test("applies the limit to parallel requests", async () => {
-  const { access } = setup(null);
-  const results = await Promise.allSettled(
-    Array.from({ length: 50 }, () => access.getStatus({ code: "a1b2", phone, clientIp })),
+  const { access, calls } = setup(null);
+  await Promise.allSettled(
+    Array.from({ length: 50 }, () =>
+      access.reconcilePayment({ code: "a1b2", phone, clientIp }),
+    ),
   );
-  assert.equal(results.filter((result) => result.status === "fulfilled").length, 10);
+  assert.equal(calls.find, 10);
 });
 
 await test("does not count a database failure as an attempt", async () => {
@@ -178,7 +235,11 @@ await test("does not count a database failure as an attempt", async () => {
     },
     syncPayment: async (voucher) => ({ voucher }),
     formatSuccessUrl: () => "",
+    getCheckoutUrl: async () => null,
   });
-  await assert.rejects(access.getStatus({ code: "a1b2", phone, clientIp }), /offline/);
+  await assert.rejects(
+    access.reconcilePayment({ code: "a1b2", phone, clientIp }),
+    /offline/,
+  );
   assert.equal(limiter.size, 0);
 });

@@ -1,9 +1,10 @@
-/** Voucher kept in the buyer's browser. `phone` is null when it was saved without one. */
-export interface SavedVoucher {
+/** Content of the voucher cookie. `phone` is null when it was saved without one. */
+interface SavedVoucher {
   code: string;
   phone: string | null;
 }
 
+/** Used only on the server: the phone must not reach browser JavaScript. */
 export function serializeSavedVoucher(code: string, phone: string) {
   return JSON.stringify({ code, phone });
 }

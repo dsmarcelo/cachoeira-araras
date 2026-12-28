@@ -208,7 +208,6 @@ cookieStore.delete(...)
 Affected functions:
 
 - `addCookieVoucher`
-- `getCookieVoucher`
 - `deleteCookieVoucher`
 - `getReferrer`
 

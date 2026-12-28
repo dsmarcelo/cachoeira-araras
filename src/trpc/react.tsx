@@ -37,17 +37,14 @@ export type RouterInputs = inferRouterInputs<AppRouter>;
  */
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 
-// The logger prints the input, and these carry the customer's phone. Sentry
-// also records browser console output as breadcrumbs.
-const unloggedPaths = new Set([
-  "voucher.getPublicStatusByCode",
-  "voucher.reconcilePublicPaymentStatus",
-]);
-
-// tRPC passes the path at runtime but leaves it out of the type of results.
+/**
+ * The logger prints the input, and this call carries the customer's phone. Sentry
+ * also records browser console output as breadcrumbs. tRPC passes the path at
+ * runtime but leaves it out of the type of results.
+ */
 function carriesCustomerPhone(op: object) {
   return (
-    "path" in op && typeof op.path === "string" && unloggedPaths.has(op.path)
+    "path" in op && op.path === "voucher.reconcilePublicPaymentStatus"
   );
 }
 

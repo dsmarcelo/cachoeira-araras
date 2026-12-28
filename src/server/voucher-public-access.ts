@@ -3,6 +3,9 @@ import { timingSafeEqual } from "node:crypto";
 import type { Voucher } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 
+import { getVoucherLookupOutcome } from "../lib/voucher/lookup-result.ts";
+import { parseSavedVoucher } from "../lib/voucher/saved-voucher.ts";
+
 export const VOUCHER_NOT_FOUND_MESSAGE = "Código ou telefone não encontrado.";
 export const TOO_MANY_ATTEMPTS_MESSAGE =
   "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
@@ -112,9 +115,21 @@ interface VoucherPublicAccessDeps {
     voucher: Voucher,
   ) => Promise<{ voucher: Voucher; syncError?: unknown }>;
   formatSuccessUrl: (preferenceId: string, paymentId: string) => string;
+  /** Payment link, asked for only when the voucher is pending. Null if unavailable. */
+  getCheckoutUrl: (preferenceId: string) => Promise<string | null>;
 }
 
-/** Public voucher lookups. Both need the code and the purchase phone to match. */
+function voucherNotFound() {
+  return new TRPCError({
+    code: "NOT_FOUND",
+    message: VOUCHER_NOT_FOUND_MESSAGE,
+  });
+}
+
+/**
+ * Public voucher lookups. Both need the code and the purchase phone to match, and
+ * neither returns the phone.
+ */
 export function createVoucherPublicAccess(deps: VoucherPublicAccessDeps) {
   async function findMatch({ code, phone, clientIp }: VoucherAccessInput) {
     const release = deps.limiter.reserve(clientIp);
@@ -141,39 +156,43 @@ export function createVoucherPublicAccess(deps: VoucherPublicAccessDeps) {
     return voucher;
   }
 
+  async function reconcilePayment(input: VoucherAccessInput) {
+    const match = await findMatch(input);
+    if (!match) throw voucherNotFound();
+
+    const { voucher, syncError } = await deps.syncPayment(match);
+    if (voucher.deletedAt) throw voucherNotFound();
+
+    const isPending = voucher.status === "pending";
+    return {
+      code: voucher.code,
+      syncWarning: syncError
+        ? "Não foi possível atualizar o pagamento. Tente novamente."
+        : null,
+      ...getVoucherLookupOutcome({
+        voucherStatus: voucher.status,
+        successUrl:
+          !isPending && voucher.payment_id
+            ? deps.formatSuccessUrl(voucher.preference_id, voucher.payment_id)
+            : null,
+        checkoutUrl: isPending
+          ? await deps.getCheckoutUrl(voucher.preference_id)
+          : null,
+      }),
+    };
+  }
+
   return {
-    async getStatus(input: VoucherAccessInput) {
-      const voucher = await findMatch(input);
-      return (
-        voucher && {
-          payment_id: voucher.payment_id,
-          preference_id: voucher.preference_id,
-          status: voucher.status,
-        }
-      );
-    },
+    reconcilePayment,
 
-    async reconcilePayment(input: VoucherAccessInput) {
-      const match = await findMatch(input);
-      if (!match) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: VOUCHER_NOT_FOUND_MESSAGE,
-        });
-      }
-
-      const { voucher, syncError } = await deps.syncPayment(match);
-      const paidWith = voucher.status !== "pending" ? voucher.payment_id : null;
-      return {
-        checkoutUrl: null,
-        status: paidWith ? ("paid" as const) : ("pending" as const),
-        successUrl: paidWith
-          ? deps.formatSuccessUrl(voucher.preference_id, paidWith)
-          : null,
-        syncWarning: syncError
-          ? "Não foi possível atualizar o pagamento. Tente novamente."
-          : null,
-      };
+    /** Same lookup with the code and phone saved in the buyer's cookie. */
+    async refreshSaved(cookie: string | undefined, clientIp: string) {
+      const saved = parseSavedVoucher(cookie);
+      if (!saved) return { type: "none" as const };
+      const { code, phone } = saved;
+      if (!/^[a-z0-9]{3,4}$/i.test(code)) throw voucherNotFound();
+      if (phone === null) return { type: "phone-needed" as const, code };
+      return await reconcilePayment({ code, phone, clientIp });
     },
   };
 }

@@ -7,11 +7,15 @@ import {
 } from "@/server/api/trpc";
 import { voucherSchema } from "@/lib/voucher/types";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { getAllSettings } from "@/lib/settings";
 import { validateVoucherPurchase } from "@/server/voucher-purchase";
 import { formatPaymentUrl } from "@/lib/utils";
-import { getMercadoPagoPayment } from "@/server/mercadopago";
+import {
+  getMercadoPagoPayment,
+  getMercadoPagoPreference,
+} from "@/server/mercadopago";
 import { syncVoucherPayment, syncDisplayedVouchers } from "@/server/voucher-payment-sync";
 import { startVoucherCheckout } from "@/server/voucher-purchase-intake";
 import { brazilDateKeyToDate } from "@/server/voucher-expiry";
@@ -85,6 +89,13 @@ const voucherPublicAccess = createVoucherPublicAccess({
   findVoucher: findVoucherByCode,
   syncPayment: (voucher) => syncVoucherPayment(voucher, undefined, true),
   formatSuccessUrl: formatPaymentUrl,
+  getCheckoutUrl: async (preferenceId) => {
+    // Failures are already reported by the Mercado Pago service.
+    const preference = await getMercadoPagoPreference(preferenceId).catch(
+      () => null,
+    );
+    return preference?.init_point ?? null;
+  },
 });
 
 const startVoucherCheckoutInput = z.object({
@@ -205,16 +216,7 @@ export const voucherRouter = createTRPCRouter({
       });
     }),
 
-  // Mutations, so that the phone travels in the request body and not in the URL.
-  getPublicStatusByCode: publicProcedure
-    .input(publicVoucherAccessInput)
-    .mutation(({ ctx, input }) =>
-      voucherPublicAccess.getStatus({
-        ...input,
-        clientIp: getClientIp(ctx.headers),
-      }),
-    ),
-
+  // A mutation, so that the phone travels in the request body and not in the URL.
   reconcilePublicPaymentStatus: publicProcedure
     .input(publicVoucherAccessInput)
     .mutation(({ ctx, input }) =>
@@ -223,6 +225,14 @@ export const voucherRouter = createTRPCRouter({
         clientIp: getClientIp(ctx.headers),
       }),
     ),
+
+  // Reads the buyer's cookie here, so that the saved phone stays on the server.
+  refreshSavedVoucher: publicProcedure.mutation(async ({ ctx }) =>
+    voucherPublicAccess.refreshSaved(
+      (await cookies()).get("voucher")?.value,
+      getClientIp(ctx.headers),
+    ),
+  ),
 
   findAdminPage: adminProcedure
     .input(adminVoucherListInput)

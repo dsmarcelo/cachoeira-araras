@@ -9,19 +9,20 @@ import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getVoucherLookupErrorMessage } from "@/hooks/use-vouchers";
 import {
-  getVoucherLookupErrorMessage,
-  useVoucherPaymentRecovery,
-} from "@/hooks/use-vouchers";
-import { getVoucherLookupOutcome } from "@/lib/voucher/lookup-result";
+  NO_PENDING_PAYMENT_MESSAGE,
+  PAYMENT_UNAVAILABLE_MESSAGE,
+} from "@/lib/voucher/lookup-result";
 import { voucherLookupSchema } from "@/lib/voucher/types";
+import { api } from "@/trpc/react";
 
 type LookupValues = z.infer<typeof voucherLookupSchema>;
 
 /** Finds a voucher by its code and the purchase phone. */
 export default function VoucherLookupForm() {
   const router = useRouter();
-  const { refreshPayment } = useVoucherPaymentRecovery();
+  const { client } = api.useUtils();
   const [message, setMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
@@ -39,25 +40,21 @@ export default function VoucherLookupForm() {
     setNotice(null);
     setCheckoutUrl(null);
     try {
-      const result = await refreshPayment(access);
-      const outcome = getVoucherLookupOutcome(result);
-      switch (outcome.type) {
+      const result =
+        await client.voucher.reconcilePublicPaymentStatus.mutate(access);
+      switch (result.type) {
         case "paid":
-          router.push(outcome.url);
+          router.push(result.url);
           return;
         case "pending":
           setMessage(result.syncWarning);
-          setCheckoutUrl(outcome.url);
+          setCheckoutUrl(result.url);
           return;
         case "no-pending-payment":
-          setNotice(
-            "Este voucher não tem pagamento pendente. Apresente o código na entrada ou fale com a nossa equipe.",
-          );
+          setNotice(NO_PENDING_PAYMENT_MESSAGE);
           return;
         case "unavailable":
-          setMessage(
-            "Não foi possível abrir o pagamento agora. Tente novamente em instantes.",
-          );
+          setMessage(result.syncWarning ?? PAYMENT_UNAVAILABLE_MESSAGE);
       }
     } catch (error) {
       setMessage(getVoucherLookupErrorMessage(error));

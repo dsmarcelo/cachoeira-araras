@@ -20,16 +20,14 @@ await test("offers payment only for a pending voucher", () => {
 
 await test("opens a paid voucher", () => {
   assert.deepEqual(
-    getVoucherLookupOutcome({ successUrl: "/pagamento", checkoutUrl: null }),
+    getVoucherLookupOutcome({ voucherStatus: "valid", successUrl: "/pagamento", checkoutUrl: null }),
     { type: "paid", url: "/pagamento" },
   );
 });
 
-await test("offers nothing when the voucher or the payment link is unavailable", () => {
-  for (const lookup of [
-    { successUrl: null, checkoutUrl },
-    { voucherStatus: "pending", successUrl: null, checkoutUrl: null },
-  ]) {
-    assert.deepEqual(getVoucherLookupOutcome(lookup), { type: "unavailable" });
-  }
+await test("offers nothing when the payment link is unavailable", () => {
+  assert.deepEqual(
+    getVoucherLookupOutcome({ voucherStatus: "pending", successUrl: null, checkoutUrl: null }),
+    { type: "unavailable" },
+  );
 });

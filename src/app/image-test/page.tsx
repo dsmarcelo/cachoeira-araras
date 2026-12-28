@@ -2,14 +2,14 @@ import { env } from "@/env";
 import Image from "next/image";
 import Link from "next/link";
 import { formatQuantity } from "@/lib/voucher";
-import { formateDateDayMonthYear, formatPhone, truncateName } from "@/lib/utils";
+import { buildVoucherImageUrl } from "@/lib/voucher/image-url";
+import { formateDateDayMonthYear, truncateName } from "@/lib/utils";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 
 export default function ImageTestPage() {
   // Mock voucher data for testing
   const mockVoucherData = {
     name: "João Silva Santos",
-    phone: "11987654321",
     adults: 2,
     elderly: 2,
     adults_pool: 2,
@@ -23,7 +23,6 @@ export default function ImageTestPage() {
   // Format the data exactly like the voucher card does
   const formatedExpiredDate = formateDateDayMonthYear(mockVoucherData.expires_at);
   const formatedName = truncateName(mockVoucherData.name);
-  const formatedPhone = formatPhone(mockVoucherData.phone);
   const formatedQuantity = formatQuantity({
     adults: mockVoucherData.adults,
     elderly: mockVoucherData.elderly,
@@ -41,8 +40,14 @@ export default function ImageTestPage() {
     url = "http://localhost:3000";
   }
 
-  const queryParams = `?name=${encodeURIComponent(formatedName)}&phone=${encodeURIComponent(formatedPhone)}&quantity=${encodeURIComponent(formatedQuantity)}&expires_at=${encodeURIComponent(formatedExpiredDate)}&status=${mockVoucherData.status}&code=${mockVoucherData.code}&price=${mockVoucherData.price}`;
-  const imgURL = `${url}/api/og${queryParams}`;
+  const imgURL = buildVoucherImageUrl(url, {
+    name: formatedName,
+    quantity: formatedQuantity,
+    price: mockVoucherData.price,
+    expires_at: formatedExpiredDate,
+    status: mockVoucherData.status,
+    code: mockVoucherData.code,
+  });
 
   return (
     <div className="min-h-screen bg-gray-100 py-8">
@@ -64,10 +69,6 @@ export default function ImageTestPage() {
             <div className="flex justify-between">
               <span className="font-medium text-gray-600">Nome:</span>
               <span className="text-gray-900">{formatedName}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="font-medium text-gray-600">Telefone:</span>
-              <span className="text-gray-900">{formatedPhone}</span>
             </div>
             <div className="flex justify-between">
               <span className="font-medium text-gray-600">Entradas:</span>
