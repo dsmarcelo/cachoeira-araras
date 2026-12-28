@@ -30,22 +30,20 @@ const IFRAME_POST_MESSAGE_FUNCTION = "sendMessageToIFrames";
  */
 export function shouldDropClientSentryEvent(event: ErrorEvent) {
   const exceptions = event.exception?.values ?? [];
-  const frames = exceptions.flatMap(
-    ({ stacktrace }) => stacktrace?.frames ?? [],
-  );
 
   // Exceptions and threads are the only stack containers in a Sentry event.
-  const threadFrames = (event.threads?.values ?? []).flatMap(
-    ({ stacktrace }) => stacktrace?.frames ?? [],
+  const hasAppChunk = [...exceptions, ...(event.threads?.values ?? [])].some(
+    ({ stacktrace }) =>
+      stacktrace?.frames?.some(({ filename, abs_path }) =>
+        [filename, abs_path].some((path) => path?.includes(APP_CHUNK_PATH)),
+      ),
   );
+  if (hasAppChunk) return false;
 
-  if (
-    [...frames, ...threadFrames].some(({ filename }) =>
-      filename?.includes(APP_CHUNK_PATH),
-    )
-  ) {
-    return false;
-  }
+  // Linked causes come first, so the last exception is the reported error.
+  // Drop rules only look at that one: a noisy cause is not enough.
+  const reported = exceptions.at(-1);
+  const frames = reported?.stacktrace?.frames ?? [];
 
   if (
     frames.some(({ filename }) =>
@@ -55,8 +53,7 @@ export function shouldDropClientSentryEvent(event: ErrorEvent) {
     return true;
   }
 
-  // Linked causes come first, so the last exception is the reported error.
-  const message = exceptions.at(-1)?.value ?? event.message;
+  const message = reported?.value ?? event.message;
   if (!message) return false;
 
   return (

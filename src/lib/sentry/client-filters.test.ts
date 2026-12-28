@@ -4,6 +4,10 @@ import type { ErrorEvent, StackFrame } from "@sentry/nextjs";
 import { shouldDropClientSentryEvent } from "./client-filters.ts";
 
 const appFrame = { filename: "app:///_next/static/chunks/0example.js" };
+const appAbsPathFrame = {
+  filename: "app:///example",
+  abs_path: "https://example.com/_next/static/chunks/0example.js",
+};
 const pageFrame = { filename: "app:///example" };
 const androidLoggerFrame = {
   filename: "app://navigation_performance_logger_android",
@@ -93,6 +97,36 @@ const kept = {
     ...errorEvent("Example failure", [androidLoggerFrame]),
     threads: appThreads,
   },
+  "noise message with an app chunk only in abs_path": errorEvent(
+    javaObjectGone,
+    [appAbsPathFrame],
+  ),
+  "noise message with an app chunk only in a thread abs_path": {
+    ...errorEvent(javaObjectGone, [pageFrame]),
+    threads: { values: [{ stacktrace: { frames: [appAbsPathFrame] } }] },
+  },
+  "error whose linked cause comes from the Android logger": {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          value: "Example cause",
+          stacktrace: { frames: [androidLoggerFrame] },
+        },
+        { value: "Example failure", stacktrace: { frames: [pageFrame] } },
+      ],
+    },
+  },
+  "iframe postMessage error with the injected function only in a linked cause":
+    {
+      type: undefined,
+      exception: {
+        values: [
+          { value: "Example cause", stacktrace: { frames: [iframeFrame] } },
+          { value: iframePostMessage, stacktrace: { frames: [pageFrame] } },
+        ],
+      },
+    },
   "iframe postMessage error without the injected function": errorEvent(
     iframePostMessage,
     [pageFrame],
