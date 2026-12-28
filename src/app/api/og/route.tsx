@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     return new Response('Voucher not found', { status: 404 });
   }
 
-  const { name, quantity, price, status, expires_at, code } = params;
+  const { name, phone, quantity, price, status, expires_at, code } = params;
 
   const interSemiBoldFontData = await interSemiBold;
 
@@ -58,6 +58,7 @@ export async function GET(request: NextRequest) {
         <div tw='flex relative' style={{ color: '#00182D' }}>
           <div tw='flex text-[34px] absolute top-22 left-8 flex-col tracking-tight font-semibold' style={{ gap: '14px' }}>
             <div tw='flex font-semibold'>{name}</div>
+            <div tw='flex font-semibold'>{phone}</div>
             <div tw='flex font-semibold text-[28px] backdrop-blur-md bg-[#fdd56c] rounded-lg p-2'>{quantity}</div>
             <div tw='flex font-semibold'>{formatedStatus}</div>
           </div>

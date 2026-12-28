@@ -1,5 +1,9 @@
 import { env } from "@/env";
-import { formateDateDayMonthYear, truncateName } from "@/lib/utils";
+import {
+  formateDateDayMonthYear,
+  formatPhone,
+  truncateName,
+} from "@/lib/utils";
 import { formatQuantity } from "@/lib/voucher";
 import { buildVoucherImageUrl } from "@/lib/voucher/image-url";
 import { type Voucher } from "@prisma/client";
@@ -8,7 +12,7 @@ import React from "react";
 import ShareCardBtn from "./shareCardBtn";
 
 export default function VoucherCard({ data }: { data: Voucher }) {
-  const { name, adults, elderly, price, adults_pool, elderly_pool, status, expires_at, code } = data;
+  const { name, phone, adults, elderly, price, adults_pool, elderly_pool, status, expires_at, code } = data;
   const formatedExpiredDate = expires_at
     ? formateDateDayMonthYear(expires_at)
     : "";
@@ -26,6 +30,7 @@ export default function VoucherCard({ data }: { data: Voucher }) {
 
   const imgURL = buildVoucherImageUrl(url, {
     name: formatedName,
+    phone: formatPhone(phone),
     quantity: formatedQuantity,
     price,
     expires_at: formatedExpiredDate,

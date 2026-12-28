@@ -1,5 +1,6 @@
 interface VoucherImageFields {
   name: string;
+  phone: string;
   quantity: string;
   price: number;
   status: string;
@@ -7,13 +8,14 @@ interface VoucherImageFields {
   expires_at: string;
 }
 
-/** URL of the shareable voucher image. It never carries the customer's phone. */
+/** URL of the shareable voucher image, which shows the buyer's formatted phone. */
 export function buildVoucherImageUrl(
   baseUrl: string,
-  { name, quantity, price, status, code, expires_at }: VoucherImageFields,
+  { name, phone, quantity, price, status, code, expires_at }: VoucherImageFields,
 ) {
   const params = new URLSearchParams({
     name,
+    phone,
     quantity,
     price: String(price),
     expires_at,
@@ -23,15 +25,17 @@ export function buildVoucherImageUrl(
   return `${baseUrl}/api/og?${params.toString()}`;
 }
 
-/** Fields the image shows, or null when a required one is missing. Ignores any other parameter. */
+/** Fields the image shows, or null when a required one is missing. */
 export function readVoucherImageParams(params: URLSearchParams) {
   const name = params.get("name");
+  const phone = params.get("phone");
   const quantity = params.get("quantity");
   const status = params.get("status");
   const code = params.get("code");
-  if (!name || !quantity || !status || !code) return null;
+  if (!name || !phone || !quantity || !status || !code) return null;
   return {
     name,
+    phone,
     quantity,
     status,
     code,
