@@ -13,6 +13,7 @@ import {
   getVoucherLookupErrorMessage,
   useVoucherPaymentRecovery,
 } from "@/hooks/use-vouchers";
+import { getVoucherLookupOutcome } from "@/lib/voucher/lookup-result";
 import { voucherLookupSchema } from "@/lib/voucher/types";
 
 type LookupValues = z.infer<typeof voucherLookupSchema>;
@@ -22,6 +23,7 @@ export default function VoucherLookupForm() {
   const router = useRouter();
   const { refreshPayment } = useVoucherPaymentRecovery();
   const [message, setMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const {
     register,
@@ -34,21 +36,29 @@ export default function VoucherLookupForm() {
 
   async function onSubmit(access: LookupValues) {
     setMessage(null);
+    setNotice(null);
     setCheckoutUrl(null);
     try {
       const result = await refreshPayment(access);
-      if (result.successUrl) {
-        router.push(result.successUrl);
-        return;
+      const outcome = getVoucherLookupOutcome(result);
+      switch (outcome.type) {
+        case "paid":
+          router.push(outcome.url);
+          return;
+        case "pending":
+          setMessage(result.syncWarning);
+          setCheckoutUrl(outcome.url);
+          return;
+        case "no-pending-payment":
+          setNotice(
+            "Este voucher não tem pagamento pendente. Apresente o código na entrada ou fale com a nossa equipe.",
+          );
+          return;
+        case "unavailable":
+          setMessage(
+            "Não foi possível abrir o pagamento agora. Tente novamente em instantes.",
+          );
       }
-      if (!result.checkoutUrl) {
-        setMessage(
-          "Não foi possível abrir o pagamento agora. Tente novamente em instantes.",
-        );
-        return;
-      }
-      setMessage(result.syncWarning);
-      setCheckoutUrl(result.checkoutUrl);
     } catch (error) {
       setMessage(getVoucherLookupErrorMessage(error));
     }
@@ -101,6 +111,11 @@ export default function VoucherLookupForm() {
         {message && (
           <p role="alert" className="text-base font-medium text-red-400">
             {message}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="font-medium text-primary-100">
+            {notice}
           </p>
         )}
         {checkoutUrl && (

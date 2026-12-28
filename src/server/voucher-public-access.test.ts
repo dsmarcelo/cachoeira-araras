@@ -43,6 +43,8 @@ await test("normalizes phones with and without the country code", () => {
     ["1133334444", "1133334444"],
     ["+55 11 99999-9999", "11999999999"],
     ["551133334444", "1133334444"],
+    ["011 99999-9999", "11999999999"],
+    ["01133334444", "1133334444"],
     // 55 is also an area code, so it stays when the length is already local.
     ["55999999999", "55999999999"],
     ["5533334444", "5533334444"],
@@ -52,7 +54,7 @@ await test("normalizes phones with and without the country code", () => {
 });
 
 await test("rejects phones with an invalid length or country code", () => {
-  for (const input of ["", "abc", "119999999", "011999999999", "4411999999999", "55119999999990"]) {
+  for (const input of ["", "abc", "119999999", "0011999999999", "4411999999999", "55119999999990"]) {
     assert.equal(normalizeBrazilianPhone(input), null, input);
   }
 });
@@ -65,6 +67,15 @@ await test("matches the same phone in any format and never an invalid one", () =
   assert.equal(phonesMatch("123", "123"), false);
   assert.equal(phonesMatch(phone, "123"), false);
   assert.equal(phonesMatch("123", phone), false);
+  assert.equal(phonesMatch(phone, "011 99999-9999"), true);
+});
+
+await test("matches identical unusual phones only with at least 10 digits", () => {
+  assert.equal(phonesMatch("119999999991234", "11 99999-9999 1234"), true);
+  assert.equal(phonesMatch("119999999991234", "119999999991235"), false);
+  assert.equal(phonesMatch("119999999991234", phone), false);
+  assert.equal(phonesMatch("119999999", "119999999"), false);
+  assert.equal(phonesMatch("sem telefone", "sem telefone"), false);
 });
 
 await test("reads the client IP and groups requests without one", () => {

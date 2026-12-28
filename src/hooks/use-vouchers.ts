@@ -39,7 +39,12 @@ export function useVoucherPaymentRecovery() {
       const preference = await utils.mercadopago.getPublicPreference.fetch({
         preference_id: voucher.preference_id,
       });
-      return { ...result, exists: true, checkoutUrl: preference.init_point };
+      return {
+        ...result,
+        exists: true,
+        voucherStatus: voucher.status,
+        checkoutUrl: preference.init_point,
+      };
     },
     [utils],
   );

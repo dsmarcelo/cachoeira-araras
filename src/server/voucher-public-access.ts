@@ -7,23 +7,33 @@ export const VOUCHER_NOT_FOUND_MESSAGE = "Código ou telefone não encontrado.";
 export const TOO_MANY_ATTEMPTS_MESSAGE =
   "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
 
-/** Digits of a Brazilian phone with area code (10 or 11), or null when it is not one. */
+/**
+ * Digits of a Brazilian phone with area code (10 or 11), or null when it is not
+ * one. Drops the country code and one leading trunk zero.
+ */
 export function normalizeBrazilianPhone(phone: string) {
-  const digits = phone.replace(/\D/g, "");
+  const digits = phone.replace(/\D/g, "").replace(/^0/, "");
   const hasCountryCode =
     (digits.length === 12 || digits.length === 13) && digits.startsWith("55");
   const local = hasCountryCode ? digits.slice(2) : digits;
   return local.length === 10 || local.length === 11 ? local : null;
 }
 
-/** Compares two phones in any accepted format. An invalid phone never matches. */
+/** Constant-time comparison of two digit strings with at least 10 digits. */
+function sameDigits(a: string | null, b: string | null) {
+  if (!a || !b || a.length < 10 || a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+
+/**
+ * Compares two phones in any accepted format. Identical digits also match, so a
+ * purchase stored with extra digits still works in the buyer's own browser.
+ */
 export function phonesMatch(a: string, b: string) {
-  const left = normalizeBrazilianPhone(a);
-  const right = normalizeBrazilianPhone(b);
-  if (!left || left.length !== right?.length) {
-    return false;
-  }
-  return timingSafeEqual(Buffer.from(left), Buffer.from(right));
+  return (
+    sameDigits(normalizeBrazilianPhone(a), normalizeBrazilianPhone(b)) ||
+    sameDigits(a.replace(/\D/g, ""), b.replace(/\D/g, ""))
+  );
 }
 
 /**

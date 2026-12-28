@@ -17,7 +17,8 @@ Ao retornar do checkout ou abrir o voucher, o servidor consulta a preferência e
 ## Consulta pública do voucher
 
 - Consultar ou atualizar um voucher exige o código e o telefone usado na compra. Código inexistente, voucher excluído e telefone incorreto têm a mesma resposta, sem consulta ao Mercado Pago.
-- O telefone é aceito com DDD (10 ou 11 dígitos), com ou sem `+55` e pontuação.
+- O telefone é aceito com DDD (10 ou 11 dígitos), com ou sem `+55`, zero inicial e pontuação. Um telefone salvo fora desse formato só corresponde a uma sequência idêntica de dígitos, com pelo menos 10.
+- O pagamento só é oferecido na consulta para vouchers pendentes. Os demais vouchers sem pagamento registrado mostram um aviso, sem afirmar que são válidos.
 - São permitidas 10 tentativas incorretas por IP a cada 15 minutos; consultas corretas não contam. O limite fica na memória de cada instância do servidor e recomeça quando ela reinicia, portanto não é um limite global. Requisições sem IP compartilham o mesmo limite.
 - O navegador do comprador guarda código e telefone por 40 dias. Se só o código estiver salvo, o telefone é pedido uma vez.
 - O retorno do pagamento e os links completos do voucher continuam funcionando sem telefone.
