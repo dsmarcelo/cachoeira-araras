@@ -26,7 +26,7 @@ O foco é **observabilidade do pagamento**, sem registrar dados sensíveis do co
   Inicializa o Sentry no browser e registra transições do App Router.
 
 - `sentry.server.config.ts`  
-  Inicialização server-side. Remove headers sensíveis antes do envio (`authorization`, `cookie`, `x-signature`).
+  Inicialização server-side. Remove de erros e transações o corpo da requisição, os cookies e os headers sensíveis (`authorization`, `cookie`, `x-signature`), pois podem conter o telefone do cliente.
 
 - `sentry.edge.config.ts`  
   Inicialização para runtime edge, caso seja usado.

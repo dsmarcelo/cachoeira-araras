@@ -17,6 +17,7 @@ import {
   randomCode,
 } from "@/lib/utils/utils";
 import { useRouter } from "next/navigation";
+import type { SavedVoucher } from "@/lib/voucher/saved-voucher";
 import { voucherFormSchema } from "@/lib/voucher/types";
 import { cn, formatPaymentUrl, formatPhone } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
@@ -27,6 +28,7 @@ import {
   createReferrer,
 } from "../lib";
 import VoucherCreatedCard from "./voucher-created-card";
+import VoucherPhoneConfirmation from "./voucher-phone-confirmation";
 import { CalendarIcon, ChevronRight, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -44,7 +46,7 @@ export default function TestVoucherForm() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [code, setCode] = useState("");
+  const [savedVoucher, setSavedVoucher] = useState<SavedVoucher | null>(null);
   const [init_point, setInitPoint] = useState("");
   const [payment_sucess_url, setPaymentSuccessUrl] = useState("");
   const [referrerURL, setReferrerURL] = useState<string | null>(null);
@@ -64,8 +66,9 @@ export default function TestVoucherForm() {
     "enable.voucher.half-price.pool.buy": enableHalfPricePoolVoucherBuy = true,
   } = settingsQuery.data ?? {};
 
-  async function checkPaymentStatus(code: string) {
-    const voucher = await utils.voucher.getPublicStatusByCode.fetch({ code });
+  async function checkPaymentStatus({ code, phone }: SavedVoucher) {
+    if (phone === null) return;
+    const voucher = await utils.client.voucher.getPublicStatusByCode.mutate({ code, phone });
     if (!voucher) return deleteCookieVoucher();
 
     if (voucher.status !== "pending" && voucher.payment_id) {
@@ -93,11 +96,11 @@ export default function TestVoucherForm() {
     };
 
     async function getPreference() {
-      if (code) {
-        return await checkPaymentStatus(code);
+      if (savedVoucher) {
+        return await checkPaymentStatus(savedVoucher);
       }
       const cookieVoucher = await getCookieVoucher();
-      setCode(cookieVoucher ?? "");
+      setSavedVoucher(cookieVoucher);
       if (cookieVoucher) {
         await checkPaymentStatus(cookieVoucher);
       }
@@ -229,11 +232,11 @@ export default function TestVoucherForm() {
     try {
       setIsLoading(true);
       const rcode = randomCode();
-      setCode(rcode);
+      setSavedVoucher({ code: rcode, phone: data.phone });
       const res = await buyVoucher({ data, code: rcode });
       if (!res?.id || !res?.init_point)
         throw new Error("Falha ao criar preferencia");
-      await addCookieVoucher(rcode);
+      await addCookieVoucher(rcode, data.phone);
       const preference_id = res.id;
       const completeData = formatVoucher({
         ...data,
@@ -261,13 +264,31 @@ export default function TestVoucherForm() {
     }
   }
 
-  if (code && (init_point || payment_sucess_url)) {
+  if (savedVoucher?.phone === null) {
+    return (
+      <VoucherPhoneConfirmation
+        code={savedVoucher.code}
+        onConfirmed={(phone) => {
+          const confirmed = { code: savedVoucher.code, phone };
+          setSavedVoucher(confirmed);
+          void checkPaymentStatus(confirmed);
+        }}
+        onBack={async () => {
+          await deleteCookieVoucher();
+          setSavedVoucher(null);
+        }}
+      />
+    );
+  }
+
+  if (savedVoucher && (init_point || payment_sucess_url)) {
     return (
       <VoucherCreatedCard
-        code={code}
+        code={savedVoucher.code}
+        phone={savedVoucher.phone}
         init_point={init_point}
         redirectToPayment={redirectToPayment}
-        setCode={setCode}
+        onClear={() => setSavedVoucher(null)}
         payment_success_url={payment_sucess_url}
       />
     );

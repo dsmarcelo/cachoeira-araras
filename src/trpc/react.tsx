@@ -37,6 +37,20 @@ export type RouterInputs = inferRouterInputs<AppRouter>;
  */
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 
+// The logger prints the input, and these carry the customer's phone. Sentry
+// also records browser console output as breadcrumbs.
+const unloggedPaths = new Set([
+  "voucher.getPublicStatusByCode",
+  "voucher.reconcilePublicPaymentStatus",
+]);
+
+// tRPC passes the path at runtime but leaves it out of the type of results.
+function carriesCustomerPhone(op: object) {
+  return (
+    "path" in op && typeof op.path === "string" && unloggedPaths.has(op.path)
+  );
+}
+
 export function TRPCReactProvider(props: { children: React.ReactNode }) {
   const queryClient = getQueryClient();
 
@@ -45,8 +59,9 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
       links: [
         loggerLink({
           enabled: (op) =>
-            env.NODE_ENV === "development" ||
-            (op.direction === "down" && op.result instanceof Error),
+            !carriesCustomerPhone(op) &&
+            (env.NODE_ENV === "development" ||
+              (op.direction === "down" && op.result instanceof Error)),
         }),
         unstable_httpBatchStreamLink({
           transformer: SuperJSON,

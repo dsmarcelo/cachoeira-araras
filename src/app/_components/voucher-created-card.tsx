@@ -7,17 +7,17 @@ import { toast } from '@/components/ui/use-toast'
 import { motion } from 'framer-motion'
 import DeleteVoucherCookieBtn from './delete-voucher-cookie-btn'
 import { RefreshCcw } from 'lucide-react'
-import { useVoucherPaymentRecovery } from '@/hooks/use-vouchers'
+import { getVoucherLookupErrorMessage, useVoucherPaymentRecovery } from '@/hooks/use-vouchers'
 
 export default function VoucherCreatedCard(
-  { code, init_point, redirectToPayment, setCode, payment_success_url }:
-    { code: string, init_point: string, redirectToPayment: () => void, setCode: React.Dispatch<React.SetStateAction<string>>, payment_success_url: string }) {
+  { code, phone, init_point, redirectToPayment, onClear, payment_success_url }:
+    { code: string, phone: string, init_point: string, redirectToPayment: () => void, onClear: () => void, payment_success_url: string }) {
 
   const { refreshPayment } = useVoucherPaymentRecovery();
 
   async function handleClick(showToast = true) {
-    setCode('')
     await deleteCookieVoucher()
+    onClear()
     if (showToast) {
       toast({
         title: 'Voucher deletado',
@@ -47,7 +47,7 @@ export default function VoucherCreatedCard(
 
   async function checkPaymentStatus() {
     try {
-      const reconciliation = await refreshPayment(code);
+      const reconciliation = await refreshPayment({ code, phone });
 
       if (reconciliation.status === "paid" && reconciliation.successUrl) {
         location.href = reconciliation.successUrl;
@@ -60,8 +60,8 @@ export default function VoucherCreatedCard(
       }
       if (!reconciliation.exists) return location.reload();
       redirectToPayment();
-    } catch {
-      toast({ title: "Não foi possível atualizar o pagamento", description: "Tente novamente em instantes." });
+    } catch (error) {
+      toast({ title: "Não foi possível atualizar o pagamento", description: getVoucherLookupErrorMessage(error) });
     }
   }
 

@@ -14,6 +14,14 @@ Ao retornar do checkout ou abrir o voucher, o servidor consulta a preferência e
 - Após a reconciliação, a página relê apenas seus IDs em uma consulta ao banco, preservando resgates e exclusões concorrentes. Se um voucher deixar de corresponder ao filtro de pendentes, ele sai da página sem iniciar uma varredura das páginas seguintes.
 - A função de conversão foi compartilhada com o webhook. Ela mantém a conversão de tipo já existente do payload recebido da API para `PaymentResponse`; essa tipagem não autoriza a confirmação, que valida vínculo, valor, moeda e status separadamente.
 
+## Consulta pública do voucher
+
+- Consultar ou atualizar um voucher exige o código e o telefone usado na compra. Código inexistente, voucher excluído e telefone incorreto têm a mesma resposta, sem consulta ao Mercado Pago.
+- O telefone é aceito com DDD (10 ou 11 dígitos), com ou sem `+55` e pontuação.
+- São permitidas 10 tentativas incorretas por IP a cada 15 minutos; consultas corretas não contam. O limite fica na memória de cada instância do servidor e recomeça quando ela reinicia, portanto não é um limite global. Requisições sem IP compartilham o mesmo limite.
+- O navegador do comprador guarda código e telefone por 40 dias. Se só o código estiver salvo, o telefone é pedido uma vez.
+- O retorno do pagamento e os links completos do voucher continuam funcionando sem telefone.
+
 ## Validação
 
 - `pnpm install --frozen-lockfile`: dependências restauradas com autorização; sem alteração no lockfile.

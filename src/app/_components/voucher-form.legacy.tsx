@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "next/navigation";
+import type { SavedVoucher } from "@/lib/voucher/saved-voucher";
 import { voucherFormSchema } from "@/lib/voucher/types";
 import { cn, formatPaymentUrl, formatPhone } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
@@ -17,6 +18,7 @@ import {
   getCookieVoucher,
 } from "../lib";
 import VoucherCreatedCard from "./voucher-created-card";
+import VoucherPhoneConfirmation from "./voucher-phone-confirmation";
 import { CalendarIcon, ChevronRight, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -37,7 +39,7 @@ export default function LegacyVoucherForm({
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [code, setCode] = useState("");
+  const [savedVoucher, setSavedVoucher] = useState<SavedVoucher | null>(null);
   const [init_point, setInitPoint] = useState("");
   const [payment_sucess_url, setPaymentSuccessUrl] = useState("");
   const [referrerURL, setReferrerURL] = useState<string | null>(null);
@@ -66,16 +68,18 @@ export default function LegacyVoucherForm({
   const elderlyVoucherPrice = voucherPrice / 2;
   const poolElderlyVoucherPrice = poolVoucherPrice / 2;
 
-  async function checkPaymentStatus(code: string) {
-    const reconciliation = await utils.voucher.reconcilePublicPaymentStatus.fetch({
+  async function checkPaymentStatus({ code, phone }: SavedVoucher) {
+    if (phone === null) return;
+    const reconciliation = await utils.client.voucher.reconcilePublicPaymentStatus.mutate({
       code,
+      phone,
     });
     if (reconciliation.status === "paid" && reconciliation.successUrl) {
       setPaymentSuccessUrl(reconciliation.successUrl);
       return;
     }
 
-    const voucher = await utils.voucher.getPublicStatusByCode.fetch({ code });
+    const voucher = await utils.client.voucher.getPublicStatusByCode.mutate({ code, phone });
     if (!voucher) return deleteCookieVoucher();
 
     if (voucher.status !== "pending" && voucher.payment_id) {
@@ -104,11 +108,11 @@ export default function LegacyVoucherForm({
     };
 
     async function getPreference() {
-      if (code) {
-        return await checkPaymentStatus(code);
+      if (savedVoucher) {
+        return await checkPaymentStatus(savedVoucher);
       }
       const cookieVoucher = await getCookieVoucher();
-      setCode(cookieVoucher ?? "");
+      setSavedVoucher(cookieVoucher);
       if (cookieVoucher) {
         await checkPaymentStatus(cookieVoucher);
       }
@@ -220,8 +224,8 @@ export default function LegacyVoucherForm({
         testMode,
         referrerUrl: referrerURL,
       });
-      setCode(checkout.code);
-      await addCookieVoucher(checkout.code);
+      setSavedVoucher({ code: checkout.code, phone: data.phone });
+      await addCookieVoucher(checkout.code, data.phone);
       setInitPoint(checkout.initPoint);
       setIsLoading(false);
     } catch (error) {
@@ -237,13 +241,31 @@ export default function LegacyVoucherForm({
     }
   }
 
-  if (code && (init_point || payment_sucess_url)) {
+  if (savedVoucher?.phone === null) {
+    return (
+      <VoucherPhoneConfirmation
+        code={savedVoucher.code}
+        onConfirmed={(phone) => {
+          const confirmed = { code: savedVoucher.code, phone };
+          setSavedVoucher(confirmed);
+          void checkPaymentStatus(confirmed);
+        }}
+        onBack={async () => {
+          await deleteCookieVoucher();
+          setSavedVoucher(null);
+        }}
+      />
+    );
+  }
+
+  if (savedVoucher && (init_point || payment_sucess_url)) {
     return (
       <VoucherCreatedCard
-        code={code}
+        code={savedVoucher.code}
+        phone={savedVoucher.phone}
         init_point={init_point}
         redirectToPayment={redirectToPayment}
-        setCode={setCode}
+        onClear={() => setSavedVoucher(null)}
         payment_success_url={payment_sucess_url}
       />
     );

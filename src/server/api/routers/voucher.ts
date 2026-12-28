@@ -16,6 +16,12 @@ import { syncVoucherPayment, syncDisplayedVouchers } from "@/server/voucher-paym
 import { startVoucherCheckout } from "@/server/voucher-purchase-intake";
 import { brazilDateKeyToDate } from "@/server/voucher-expiry";
 import { planVisitDateUpdate } from "@/server/voucher-visit-date";
+import { findVoucherByCode } from "@/server/voucher";
+import {
+  createAttemptLimiter,
+  createVoucherPublicAccess,
+  getClientIp,
+} from "@/server/voucher-public-access";
 
 function getTodayRange() {
   const today = new Date();
@@ -66,6 +72,19 @@ const adminSalesSummaryInput = z.object({
 });
 const createVoucherInput = voucherSchema.extend({
   testMode: z.boolean().optional().default(false),
+});
+
+const publicVoucherAccessInput = z.object({
+  code: z.string().min(3).max(4),
+  phone: z.string().trim().max(30),
+});
+
+// One limiter for both public lookups, so they share the same attempts.
+const voucherPublicAccess = createVoucherPublicAccess({
+  limiter: createAttemptLimiter(),
+  findVoucher: findVoucherByCode,
+  syncPayment: (voucher) => syncVoucherPayment(voucher, undefined, true),
+  formatSuccessUrl: formatPaymentUrl,
 });
 
 const startVoucherCheckoutInput = z.object({
@@ -186,40 +205,24 @@ export const voucherRouter = createTRPCRouter({
       });
     }),
 
+  // Mutations, so that the phone travels in the request body and not in the URL.
   getPublicStatusByCode: publicProcedure
-    .input(z.object({ code: z.string().min(3).max(4) }))
-    .query(async ({ ctx, input }) => {
-      return await ctx.db.voucher.findFirst({
-        where: {
-          code: input.code,
-          deletedAt: null,
-        },
-        select: {
-          payment_id: true,
-          preference_id: true,
-          status: true,
-        },
-      });
-    }),
+    .input(publicVoucherAccessInput)
+    .mutation(({ ctx, input }) =>
+      voucherPublicAccess.getStatus({
+        ...input,
+        clientIp: getClientIp(ctx.headers),
+      }),
+    ),
 
   reconcilePublicPaymentStatus: publicProcedure
-    .input(z.object({ code: z.string().min(3).max(4) }))
-    .query(async ({ ctx, input }) => {
-      const voucher = await ctx.db.voucher.findFirst({
-        where: { code: input.code, deletedAt: null },
-      });
-      if (!voucher) throw new TRPCError({ code: "NOT_FOUND", message: "Voucher não encontrado." });
-      const result = await syncVoucherPayment(voucher, undefined, true);
-      const paid = result.voucher.status !== "pending" && result.voucher.payment_id;
-      return {
-        checkoutUrl: null,
-        status: paid ? "paid" as const : "pending" as const,
-        successUrl: paid && result.voucher.payment_id
-          ? formatPaymentUrl(result.voucher.preference_id, result.voucher.payment_id)
-          : null,
-        syncWarning: result.syncError ? "Não foi possível atualizar o pagamento. Tente novamente." : null,
-      };
-    }),
+    .input(publicVoucherAccessInput)
+    .mutation(({ ctx, input }) =>
+      voucherPublicAccess.reconcilePayment({
+        ...input,
+        clientIp: getClientIp(ctx.headers),
+      }),
+    ),
 
   findAdminPage: adminProcedure
     .input(adminVoucherListInput)

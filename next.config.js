@@ -23,6 +23,8 @@ const apiCorsHeaders = [
 /** @type {import("next").NextConfig} */
 const config = {
   allowedDevOrigins: ["tough-totally-honeybee.ngrok-free.app"],
+  // The dev server prints Server Action arguments, which can hold a customer's phone.
+  logging: { serverFunctions: false },
   images: {
     // Next.js 16 requires every <Image quality={...}> value to be allowlisted.
     // The gallery uses quality={60}; keep the default 75 available too.
