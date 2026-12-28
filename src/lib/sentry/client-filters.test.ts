@@ -10,6 +10,11 @@ const androidLoggerFrame = {
 };
 const iframeFrame = { ...pageFrame, function: "sendMessageToIFrames" };
 
+// The app chunk is in the second thread, so every thread has to be checked.
+const appThreads = {
+  values: [{ id: 1 }, { id: 2, stacktrace: { frames: [appFrame] } }],
+};
+
 const javaObjectGone = "Error invoking postMessage: Java object is gone";
 const tabNotFound = "Invalid call to runtime.sendMessage(). Tab not found.";
 const iframePostMessage =
@@ -74,6 +79,19 @@ const kept = {
         { value: javaObjectGone, stacktrace: { frames: [pageFrame] } },
       ],
     },
+  },
+  "noise message with an app chunk in a thread": {
+    ...errorEvent(javaObjectGone, [pageFrame]),
+    threads: appThreads,
+  },
+  "frameless noise message with an app chunk in a thread": {
+    type: undefined,
+    message: tabNotFound,
+    threads: appThreads,
+  },
+  "denied URL with an app chunk in a thread": {
+    ...errorEvent("Example failure", [androidLoggerFrame]),
+    threads: appThreads,
   },
   "iframe postMessage error without the injected function": errorEvent(
     iframePostMessage,

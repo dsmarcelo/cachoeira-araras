@@ -25,8 +25,8 @@ const IFRAME_POST_MESSAGE_FUNCTION = "sendMessageToIFrames";
 
 /**
  * Used in the client `beforeSend` to discard known third-party browser noise.
- * Events with any frame from our own chunks are always kept, whatever their
- * message or other frames are.
+ * Events with any frame from our own chunks, in any exception or thread, are
+ * always kept, whatever their message or other frames are.
  */
 export function shouldDropClientSentryEvent(event: ErrorEvent) {
   const exceptions = event.exception?.values ?? [];
@@ -34,7 +34,16 @@ export function shouldDropClientSentryEvent(event: ErrorEvent) {
     ({ stacktrace }) => stacktrace?.frames ?? [],
   );
 
-  if (frames.some(({ filename }) => filename?.includes(APP_CHUNK_PATH))) {
+  // Exceptions and threads are the only stack containers in a Sentry event.
+  const threadFrames = (event.threads?.values ?? []).flatMap(
+    ({ stacktrace }) => stacktrace?.frames ?? [],
+  );
+
+  if (
+    [...frames, ...threadFrames].some(({ filename }) =>
+      filename?.includes(APP_CHUNK_PATH),
+    )
+  ) {
     return false;
   }
 
