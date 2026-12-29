@@ -19,8 +19,8 @@ O foco é **observabilidade do pagamento**, sem registrar dados sensíveis do co
 
 ### Setup global do Sentry
 
-- `instrumentation.ts`  
-  Registra o Sentry no runtime correto do Next.js (`nodejs` ou `edge`) e exporta `onRequestError`.
+- `src/instrumentation.ts`  
+  Registra o Sentry no runtime correto do Next.js (`nodejs` ou `edge`) e exporta `onRequestError`. Precisa ficar em `src/`, ao lado de `app/`: na raiz do projeto o Next.js não o inclui no deploy e nenhum erro do servidor chega ao Sentry.
 
 - `instrumentation-client.ts`  
   Inicializa o Sentry no browser e registra transições do App Router.

@@ -398,7 +398,7 @@ Verify `@sentry/nextjs` support for Next.js 16.
 
 Check:
 
-- `instrumentation.ts`
+- `src/instrumentation.ts`
 - `instrumentation-client.ts`
 - `sentry.server.config.ts`
 - `sentry.edge.config.ts`
