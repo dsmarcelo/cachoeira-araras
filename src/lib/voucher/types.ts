@@ -101,6 +101,15 @@ export const voucherFormSchema = z
     },
   );
 
+/** Phone validation shared by voucher lookup and WhatsApp resend forms. */
+export const voucherPhoneSchema = z
+  .string()
+  .trim()
+  .max(20, "Telefone inválido")
+  .refine((phone) => phone.replace(/\D/g, "").length >= 10, {
+    message: "Digite o telefone com DDD",
+  });
+
 /** What a customer types to find a voucher. The server does the real check. */
 export const voucherLookupSchema = z.object({
   code: z
@@ -108,13 +117,12 @@ export const voucherLookupSchema = z.object({
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9]{3,4}$/, "Digite o código de 4 caracteres do voucher"),
-  phone: z
-    .string()
-    .trim()
-    .max(20, "Telefone inválido")
-    .refine((phone) => phone.replace(/\D/g, "").length >= 10, {
-      message: "Digite o telefone com DDD",
-    }),
+  phone: voucherPhoneSchema,
+});
+
+/** What a customer types to resend active voucher links on WhatsApp. */
+export const voucherResendSchema = z.object({
+  phone: voucherPhoneSchema,
 });
 
 export const initialVoucherSchema = z.object({

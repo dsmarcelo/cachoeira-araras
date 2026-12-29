@@ -1,5 +1,6 @@
 import Link from "next/link";
 import React from "react";
+import { Ticket } from "lucide-react";
 import {
   FaFacebook,
   FaInstagram,
@@ -23,33 +24,40 @@ export default function Header() {
             style={{ height: "auto" }}
           />
         </Link>
-        <nav className="flex shrink-0 items-center gap-1">
+        <nav className="flex shrink-0 items-center gap-0.5 md:gap-1">
+          <Link
+            href="/voucher"
+            className="mr-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary-400/30 bg-bg-blue/40 px-2.5 text-xs font-semibold text-primary-100 transition-colors hover:bg-bg-blue/70 hover:text-primary-50 md:h-10 md:px-3 md:text-sm"
+          >
+            <Ticket className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" />
+            <span>Meus vouchers</span>
+          </Link>
           <Link
             href="/video"
             prefetch={false}
             aria-label="Assistir ao vídeo"
-            className="flex h-10 w-10 items-center justify-center rounded-lg p-2 text-current transition-colors hover:bg-bg-blue/20 md:h-12 md:w-12"
+            className="flex h-9 w-9 items-center justify-center rounded-lg p-2 text-current transition-colors hover:bg-bg-blue/20 md:h-12 md:w-12"
           >
             <FaPlayCircle className="h-5 w-5" />
           </Link>
           <Link
             href={"https://www.facebook.com/C.Araras/?locale=pt_BR"}
             target="_blank"
-            className="flex h-10 w-10 items-center justify-center rounded-lg p-2 text-current transition-colors hover:bg-bg-blue/20 md:h-12 md:w-12"
+            className="flex h-9 w-9 items-center justify-center rounded-lg p-2 text-current transition-colors hover:bg-bg-blue/20 md:h-12 md:w-12"
           >
             <FaFacebook className="h-5 w-5" />
           </Link>
           <Link
             href={"https://www.instagram.com/cachoeiradasararasoficial/"}
             target="_blank"
-            className="flex h-10 w-10 items-center justify-center rounded-lg p-2 text-current transition-colors hover:bg-bg-blue/20 md:h-12 md:w-12"
+            className="flex h-9 w-9 items-center justify-center rounded-lg p-2 text-current transition-colors hover:bg-bg-blue/20 md:h-12 md:w-12"
           >
             <FaInstagram className="h-5 w-5" />
           </Link>
           <Link
             href="https://wa.me/556299251040?"
             target="_blank"
-            className="flex h-10 w-10 items-center justify-center rounded-lg p-2 text-current transition-colors hover:bg-bg-blue/20 md:h-12 md:w-12"
+            className="flex h-9 w-9 items-center justify-center rounded-lg p-2 text-current transition-colors hover:bg-bg-blue/20 md:h-12 md:w-12"
           >
             <FaWhatsapp className="h-5 w-5" />
           </Link>

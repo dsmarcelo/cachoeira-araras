@@ -12,7 +12,8 @@ import { voucherFormSchema } from "@/lib/voucher/types";
 import { cn, formatPhone } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
 import SavedVoucherView from "./saved-voucher-view";
-import { CalendarIcon, ChevronRight, Loader2 } from "lucide-react";
+import { CalendarIcon, ChevronRight, Loader2, Ticket } from "lucide-react";
+import Link from "next/link";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -31,6 +32,7 @@ export default function VoucherForm({
 }) {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [buyingAnother, setBuyingAnother] = useState(false);
   const savedVoucher = useSavedVoucher();
   const [referrerURL, setReferrerURL] = useState<string | null>(null);
 
@@ -111,6 +113,7 @@ export default function VoucherForm({
         { code: checkout.code, phone: data.phone },
         checkout.initPoint,
       );
+      setBuyingAnother(false);
       setIsLoading(false);
     } catch (error) {
       console.error(error);
@@ -125,9 +128,13 @@ export default function VoucherForm({
     }
   }
 
-  if (savedVoucher.voucher) {
+  if (savedVoucher.voucher && !buyingAnother) {
     return (
-      <SavedVoucherView voucher={savedVoucher.voucher} saved={savedVoucher} />
+      <SavedVoucherView
+        voucher={savedVoucher.voucher}
+        saved={savedVoucher}
+        onBuyAnother={() => setBuyingAnother(true)}
+      />
     );
   }
 
@@ -149,6 +156,22 @@ export default function VoucherForm({
   return (
     <div className="mx-auto w-full bg-dark-blue">
       <div className="border-none bg-dark-blue p-4 text-primary-50">
+        {buyingAnother && savedVoucher.vouchers.length > 0 && (
+          <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-primary-400/20 bg-bg-blue/40 px-3 py-2 text-sm text-primary-100">
+            <span className="inline-flex items-center gap-1.5">
+              <Ticket className="h-4 w-4 shrink-0" />
+              {savedVoucher.vouchers.length === 1
+                ? "1 voucher salvo neste dispositivo"
+                : `${savedVoucher.vouchers.length} vouchers salvos neste dispositivo`}
+            </span>
+            <Link
+              href="/voucher"
+              className="shrink-0 font-semibold text-primary-50 underline underline-offset-2"
+            >
+              Ver todos
+            </Link>
+          </div>
+        )}
         {savedVoucher.warning && <p role="alert" className="text-center text-primary-100">{savedVoucher.warning}</p>}
         <form
           onSubmit={handleSubmit(onSubmit)}

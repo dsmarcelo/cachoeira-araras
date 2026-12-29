@@ -13,12 +13,16 @@ export function getVoucherLookupErrorCode(error: unknown) {
 /** Message to show a customer when a voucher lookup fails. */
 export function getVoucherLookupErrorMessage(error: unknown) {
   switch (getVoucherLookupErrorCode(error)) {
+    case "BAD_REQUEST":
+      return isTRPCClientError(error)
+        ? error.message
+        : "Verifique os dados informados e tente novamente.";
     case "NOT_FOUND":
       return "Código ou telefone não encontrado. Verifique os dados e tente novamente.";
     case "TOO_MANY_REQUESTS":
       return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
     default:
-      return "Não foi possível atualizar o pagamento. Tente novamente.";
+      return "Não foi possível concluir a solicitação. Tente novamente.";
   }
 }
 
