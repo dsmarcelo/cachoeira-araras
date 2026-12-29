@@ -35,7 +35,37 @@ function errorEvent(
   };
 }
 
+/** An error reported by Sentry's `addEventListener` wrapper. */
+function listenerErrorEvent(value: string, frames: StackFrame[]): ErrorEvent {
+  return {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          type: "Error",
+          value,
+          mechanism: {
+            type: "auto.browser.browserapierrors.addEventListener",
+            handled: false,
+          },
+          stacktrace: { frames },
+        },
+      ],
+    },
+  };
+}
+
 const dropped = {
+  // Real shape of CACHOEIRA-ARARAS-K and -Y: the first frame is Sentry's wrapper.
+  "Android logger listener wrapped by Sentry": listenerErrorEvent(
+    javaObjectGone,
+    [appFrame, androidLoggerFrame, androidLoggerFrame],
+  ),
+  "headless crawler bootstrap": errorEvent(
+    "Cannot read properties of undefined (reading 'toLowerCase')",
+    [{ filename: "<obscura:bootstrap>" }, { filename: "<script>" }],
+    "TypeError",
+  ),
   "Android navigation performance logger": errorEvent("Example failure", [
     androidLoggerFrame,
   ]),
@@ -59,6 +89,11 @@ for (const [name, event] of Object.entries(dropped)) {
 }
 
 const kept = {
+  "app listener wrapped by Sentry": listenerErrorEvent(javaObjectGone, [
+    appFrame,
+    appFrame,
+    androidLoggerFrame,
+  ]),
   "app chunk error": errorEvent("Example failure", [appFrame]),
   "app chunk error with the Android logger on top": errorEvent(
     "Example failure",
