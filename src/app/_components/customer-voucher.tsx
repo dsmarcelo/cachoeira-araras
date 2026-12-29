@@ -2,6 +2,7 @@ import PaymentCard from "./payment-card";
 import VoucherCard from "./voucher-card";
 import DeleteVoucherCookieBtn from "./delete-voucher-cookie-btn";
 import RefreshVoucherButton from "./refresh-voucher-button";
+import VoucherLoadError from "./voucher-load-error";
 import type { loadCustomerVoucher } from "@/server/load-customer-voucher";
 
 export default function CustomerVoucher({
@@ -15,6 +16,7 @@ export default function CustomerVoucher({
         Link inválido ou voucher não encontrado
       </div>
     );
+  if (data.loadError) return <VoucherLoadError />;
   const { voucher, preference, syncWarning } = data;
   const confirmed = voucher.status !== "pending" && voucher.payment_id;
   return (

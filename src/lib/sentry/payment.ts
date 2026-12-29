@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { removeRequestIdentifiers, sanitizeError } from "./payment-privacy";
 
 type Primitive = string | number | boolean;
 type PaymentFlowContext = Record<string, unknown>;
@@ -84,6 +85,36 @@ export function capturePaymentFlowException(
     applyPaymentFlowScope(scope, step, context);
     Sentry.captureException(error);
   });
+}
+
+/**
+ * Reports a failure on the voucher pages without anything that could open the
+ * voucher. Never pass a preference id or voucher code in the context.
+ * Never throws, so it is safe while rendering a recovery screen.
+ */
+export function capturePaymentReturnException(
+  error: unknown,
+  context: {
+    lookupType?: "code" | "preference";
+    paymentId?: string;
+    digest?: string;
+  },
+) {
+  try {
+    Sentry.withScope((scope) => {
+      applyPaymentFlowScope(scope, "payment_return", context);
+      // Scope processors run after the SDK has attached the request data.
+      scope.addEventProcessor(removeRequestIdentifiers);
+      Sentry.captureException(sanitizeError(error));
+    });
+  } catch {
+    console.error("Failed to report payment return error");
+  }
+}
+
+/** Waits up to two seconds for queued events. Call it outside the response path. */
+export async function flushPaymentFlowEvents() {
+  await Sentry.flush(2000);
 }
 
 export function capturePaymentFlowMessage(

@@ -123,7 +123,11 @@ O que é monitorado:
 - `preference_id` ou `payment_id` ausentes;
 - preferência não encontrada;
 - pagamento não encontrado;
-- pagamento aprovado, mas voucher não confirmado.
+- pagamento aprovado, mas voucher não confirmado;
+- falha inesperada ao carregar o voucher, capturada antes de exibir a tela de recuperação;
+- erro de renderização nas páginas de `/pagamento` (`src/app/(client)/pagamento/error.tsx`).
+
+Essas duas últimas capturas não enviam `preferenceId`, `voucherCode`, mensagem original do erro, query string, cookies nem breadcrumbs, pois esses dados podem abrir o voucher de um cliente. Elas usam `capturePaymentReturnException(...)` e enviam só o tipo de busca (`lookupType`), `paymentId`, `digest`, a classe e o código do erro e o stack.
 
 ### 4) Confirmação do voucher
 
