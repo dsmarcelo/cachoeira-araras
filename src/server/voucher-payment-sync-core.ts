@@ -5,7 +5,7 @@ import type {
   VoucherPaymentResult,
 } from "./voucher-payment-confirmation.ts";
 
-type SyncResult = {
+export type SyncResult = {
   voucher: Voucher;
   payment: PaymentResponse | null;
   syncError: "unavailable" | "invalid_payment" | null;

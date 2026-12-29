@@ -22,16 +22,13 @@ export default async function PaymentReturnPage({
     { preferenceId: preference_id },
     payment_id,
   );
-  if (
-    result &&
-    result.voucher.status !== "pending" &&
-    result.voucher.payment_id
-  ) {
+  if (!result || result.loadError) return <CustomerVoucher data={result} />;
+  if (result.voucher.status !== "pending" && result.voucher.payment_id) {
     redirect(
       `/pagamento/aprovado?preference_id=${encodeURIComponent(preference_id)}&payment_id=${encodeURIComponent(result.voucher.payment_id)}`,
     );
   }
-  if (result && !result.syncWarning && result.preference?.init_point) {
+  if (!result.syncWarning && result.preference?.init_point) {
     return <PendingPaymentCard paymentURL={result.preference.init_point} />;
   }
   return <CustomerVoucher data={result} />;
