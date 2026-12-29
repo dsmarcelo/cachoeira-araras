@@ -79,7 +79,7 @@ const createVoucherInput = voucherSchema.extend({
 });
 
 const publicVoucherAccessInput = z.object({
-  code: z.string().min(3).max(4),
+  code: z.string().trim().toLowerCase().min(3).max(4),
   phone: z.string().trim().max(30),
 });
 

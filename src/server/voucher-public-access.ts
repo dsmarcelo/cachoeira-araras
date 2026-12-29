@@ -142,7 +142,7 @@ export function createVoucherPublicAccess(deps: VoucherPublicAccessDeps) {
 
     let voucher: Voucher | null;
     try {
-      voucher = await deps.findVoucher(code);
+      voucher = await deps.findVoucher(code.trim().toLowerCase());
     } catch (error) {
       // An unavailable database is not a wrong code or phone.
       release();

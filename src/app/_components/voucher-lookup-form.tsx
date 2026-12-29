@@ -48,7 +48,9 @@ export default function VoucherLookupForm() {
           return;
         case "pending":
           setMessage(result.syncWarning);
-          setCheckoutUrl(result.url);
+          // Do not offer checkout when payment verification failed, so a customer
+          // who already paid is not sent to pay again.
+          if (!result.syncWarning) setCheckoutUrl(result.url);
           return;
         case "no-pending-payment":
           setNotice(NO_PENDING_PAYMENT_MESSAGE);

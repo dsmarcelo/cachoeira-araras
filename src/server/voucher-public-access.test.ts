@@ -226,6 +226,23 @@ await test("applies the limit to parallel requests", async () => {
   assert.equal(calls.find, 10);
 });
 
+await test("normalizes uppercase voucher codes before lookup", async () => {
+  const { access } = setup(pendingVoucher({ code: "a1b2" }));
+  const result = await access.reconcilePayment({
+    code: " A1B2 ",
+    phone,
+    clientIp,
+  });
+  assert.equal(result.type, "pending");
+  assert.equal(result.code, "a1b2");
+
+  const saved = await access.refreshSaved(
+    JSON.stringify({ code: "A1B2", phone }),
+    clientIp,
+  );
+  assert.equal(saved.type, "pending");
+});
+
 await test("does not count a database failure as an attempt", async () => {
   const limiter = createAttemptLimiter();
   const access = createVoucherPublicAccess({
