@@ -2,6 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api } from "@/trpc/server";
+import { serializeSavedVoucher } from "@/lib/voucher/saved-voucher";
 import { type VoucherSchema } from "@/lib/voucher/types";
 import { formateDateDayMonthYear, formatPhone, formatToBRL } from "@/lib/utils";
 import { formatVoucherUrl } from "@/lib/utils/utils";
@@ -45,25 +46,19 @@ export async function requireAdmin() {
   return user;
 }
 
-export async function addCookieVoucher(code: string) {
+/** Remembers the voucher in the buyer's browser for 40 days. */
+export async function addCookieVoucher(code: string, phone: string) {
   // Next.js 16 exposes request cookies asynchronously. Resolve the store once
   // per server action so future cookie option changes stay centralized here.
   const cookieStore = await cookies();
 
-  cookieStore.set("voucher", code, {
-    expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 40),
+  cookieStore.set("voucher", serializeSavedVoucher(code, phone), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 40,
   });
-}
-
-export async function getCookieVoucher(): Promise<string | null> {
-  // Awaiting `cookies()` is required in Next.js 16 and keeps this helper safe
-  // to call from Server Components, Server Actions, and Route Handlers.
-  const cookieStore = await cookies();
-  const code = cookieStore.get("voucher")?.value;
-  if (code) {
-    return code;
-  }
-  return null;
 }
 
 export async function deleteCookieVoucher() {

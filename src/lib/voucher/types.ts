@@ -101,6 +101,22 @@ export const voucherFormSchema = z
     },
   );
 
+/** What a customer types to find a voucher. The server does the real check. */
+export const voucherLookupSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]{3,4}$/, "Digite o código de 4 caracteres do voucher"),
+  phone: z
+    .string()
+    .trim()
+    .max(20, "Telefone inválido")
+    .refine((phone) => phone.replace(/\D/g, "").length >= 10, {
+      message: "Digite o telefone com DDD",
+    }),
+});
+
 export const initialVoucherSchema = z.object({
   name: z.string(),
   phone: z.string(),

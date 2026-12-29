@@ -13,7 +13,7 @@ Parcialmente aplicado.
 - `src/server/mercadopago.ts` ja centraliza chamadas server-only para buscar preference, payment e payments por `external_reference`.
 - `src/app/api/webhook/route.ts` usa `getMercadoPagoPayment()` desse servico.
 - `src/server/api/routers/voucher.ts` usa `searchMercadoPagoPaymentsByExternalReference()` para reconciliacao publica.
-- `src/server/api/routers/mercadopago.ts` ainda faz `fetch()` direto para `getPreference`, `getPublicPreference`, `getPreferenceByEReference` e `getPayment`.
+- `src/server/api/routers/mercadopago.ts` ainda faz `fetch()` direto para `getPreference`, `getPreferenceByEReference` e `getPayment`.
 - A criacao de preference continua usando SDK/checkout em `src/server/api/routers/mercadopago.ts` e `src/server/mercadopago-checkout.ts`.
 
 ## Por que ainda faz sentido
@@ -34,7 +34,6 @@ Parcialmente aplicado.
 - Manter procedures tRPC finas.
 - Substituir fetch direto no router por `getMercadoPagoPreference()` e `getMercadoPagoPayment()`.
 - Criar, se necessario, `searchMercadoPagoPreferencesByExternalReference()` no servico antes de alterar `getPreferenceByEReference`.
-- Preservar contratos publicos atuais, especialmente `getPublicPreference` retornando apenas `{ init_point }`.
 - Avaliar em etapa separada se a criacao de preference deve sair do router; nao misturar essa mudanca com a remocao dos fetches diretos.
 
 ## Teste funcional minimo

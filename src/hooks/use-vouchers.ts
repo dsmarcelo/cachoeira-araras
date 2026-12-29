@@ -1,27 +1,29 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
+import { TRPCClientError } from "@trpc/client";
+import type { AppRouter } from "@/server/api/root";
 import { api, type RouterInputs } from "@/trpc/react";
 
-export function useVoucherPaymentRecovery() {
-  const utils = api.useUtils();
-  const refreshPayment = useCallback(
-    async (code: string) => {
-      const result = await utils.voucher.reconcilePublicPaymentStatus.fetch(
-        { code },
-        { staleTime: 0 },
-      );
-      if (result.status === "paid") return { ...result, exists: true };
-      const voucher = await utils.voucher.getPublicStatusByCode.fetch({ code });
-      if (!voucher) return { ...result, exists: false };
-      const preference = await utils.mercadopago.getPublicPreference.fetch({
-        preference_id: voucher.preference_id,
-      });
-      return { ...result, exists: true, checkoutUrl: preference.init_point };
-    },
-    [utils],
-  );
-  return { refreshPayment };
+/** Returns the API error code of a failed voucher lookup, when there is one. */
+export function getVoucherLookupErrorCode(error: unknown) {
+  return isTRPCClientError(error) ? error.data?.code : undefined;
+}
+
+/** Message to show a customer when a voucher lookup fails. */
+export function getVoucherLookupErrorMessage(error: unknown) {
+  switch (getVoucherLookupErrorCode(error)) {
+    case "NOT_FOUND":
+      return "Código ou telefone não encontrado. Verifique os dados e tente novamente.";
+    case "TOO_MANY_REQUESTS":
+      return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
+    default:
+      return "Não foi possível atualizar o pagamento. Tente novamente.";
+  }
+}
+
+function isTRPCClientError(error: unknown): error is TRPCClientError<AppRouter> {
+  return error instanceof TRPCClientError;
 }
 
 function useRefreshSummaries(updatedCount: number, dataUpdatedAt: number) {

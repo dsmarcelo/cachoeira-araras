@@ -148,10 +148,8 @@ Finish the Mercado Pago Adapter so all Mercado Pago lookup/search behavior flows
 Recommended steps:
 
 - Replace direct fetches in `mercadopagoRouter.getPreference`.
-- Replace direct fetches in `mercadopagoRouter.getPublicPreference`.
 - Replace direct fetches in `mercadopagoRouter.getPayment`.
 - Add a search helper for preferences by `external_reference` if that route is still needed.
-- Preserve public contracts, especially `getPublicPreference` returning only `{ init_point }`.
 
 Do not mix this with changing preference creation unless the caller requires it.
 

@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 
+import { removePrivateRequestData } from "./src/lib/sentry/request-privacy";
+
 const dsn = process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN;
 const tracesSampleRate = Number(process.env.SENTRY_TRACES_SAMPLE_RATE ?? "0.1");
 
@@ -12,13 +14,6 @@ Sentry.init({
     process.env.NODE_ENV,
   sendDefaultPii: false,
   tracesSampleRate: Number.isFinite(tracesSampleRate) ? tracesSampleRate : 0.1,
-  beforeSend(event) {
-    if (event.request?.headers) {
-      delete event.request.headers.authorization;
-      delete event.request.headers.cookie;
-      delete event.request.headers["x-signature"];
-    }
-
-    return event;
-  },
+  beforeSend: removePrivateRequestData,
+  beforeSendTransaction: removePrivateRequestData,
 });

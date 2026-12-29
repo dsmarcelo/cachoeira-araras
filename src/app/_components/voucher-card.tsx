@@ -5,6 +5,7 @@ import {
   truncateName,
 } from "@/lib/utils";
 import { formatQuantity } from "@/lib/voucher";
+import { buildVoucherImageUrl } from "@/lib/voucher/image-url";
 import { type Voucher } from "@prisma/client";
 import Image from "next/image";
 import React from "react";
@@ -16,7 +17,6 @@ export default function VoucherCard({ data }: { data: Voucher }) {
     ? formateDateDayMonthYear(expires_at)
     : "";
   const formatedName = truncateName(name);
-  const formatedPhone = formatPhone(phone);
   const formatedQuantity = formatQuantity({ adults, elderly, adults_pool, elderly_pool });
 
   let url = "";
@@ -28,8 +28,15 @@ export default function VoucherCard({ data }: { data: Voucher }) {
     url = "http://localhost:3000";
   }
 
-  const queryParams = `?name=${encodeURIComponent(formatedName)}&phone=${encodeURIComponent(formatedPhone)}&quantity=${encodeURIComponent(formatedQuantity)}&price=${price}&expires_at=${encodeURIComponent(formatedExpiredDate)}&status=${status}&code=${code}`;
-  const imgURL = `${url}/api/og${queryParams}`;
+  const imgURL = buildVoucherImageUrl(url, {
+    name: formatedName,
+    phone: formatPhone(phone),
+    quantity: formatedQuantity,
+    price,
+    expires_at: formatedExpiredDate,
+    status,
+    code,
+  });
 
   return (
     <div className="flex w-full flex-col gap-8">

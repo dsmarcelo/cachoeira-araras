@@ -2,6 +2,7 @@ import { env } from "@/env";
 import Image from "next/image";
 import Link from "next/link";
 import { formatQuantity } from "@/lib/voucher";
+import { buildVoucherImageUrl } from "@/lib/voucher/image-url";
 import { formateDateDayMonthYear, formatPhone, truncateName } from "@/lib/utils";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 
@@ -41,8 +42,15 @@ export default function ImageTestPage() {
     url = "http://localhost:3000";
   }
 
-  const queryParams = `?name=${encodeURIComponent(formatedName)}&phone=${encodeURIComponent(formatedPhone)}&quantity=${encodeURIComponent(formatedQuantity)}&expires_at=${encodeURIComponent(formatedExpiredDate)}&status=${mockVoucherData.status}&code=${mockVoucherData.code}&price=${mockVoucherData.price}`;
-  const imgURL = `${url}/api/og${queryParams}`;
+  const imgURL = buildVoucherImageUrl(url, {
+    name: formatedName,
+    phone: formatedPhone,
+    quantity: formatedQuantity,
+    price: mockVoucherData.price,
+    expires_at: formatedExpiredDate,
+    status: mockVoucherData.status,
+    code: mockVoucherData.code,
+  });
 
   return (
     <div className="min-h-screen bg-gray-100 py-8">

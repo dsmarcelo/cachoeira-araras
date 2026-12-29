@@ -1,67 +1,40 @@
 'use client'
 import { Button } from '@/components/ui/button'
 import React from 'react'
-import { deleteCookieVoucher } from '../lib'
-import { FaArrowLeft } from 'react-icons/fa'
+import { useRouter } from 'next/navigation'
 import { toast } from '@/components/ui/use-toast'
 import { motion } from 'framer-motion'
 import DeleteVoucherCookieBtn from './delete-voucher-cookie-btn'
 import { RefreshCcw } from 'lucide-react'
-import { useVoucherPaymentRecovery } from '@/hooks/use-vouchers'
+import type { useSavedVoucher } from '@/hooks/use-saved-voucher'
+import { getVoucherLookupErrorMessage } from '@/hooks/use-vouchers'
 
-export default function VoucherCreatedCard(
-  { code, init_point, redirectToPayment, setCode, payment_success_url }:
-    { code: string, init_point: string, redirectToPayment: () => void, setCode: React.Dispatch<React.SetStateAction<string>>, payment_success_url: string }) {
+type SavedVoucher = ReturnType<typeof useSavedVoucher>
 
-  const { refreshPayment } = useVoucherPaymentRecovery();
-
-  async function handleClick(showToast = true) {
-    setCode('')
-    await deleteCookieVoucher()
-    if (showToast) {
-      toast({
-        title: 'Voucher deletado',
-        description: 'Voucher deletado, por favor, tente novamente',
-      })
-    }
-  }
-
-  if (!init_point && !payment_success_url) {
-    return (
-      <motion.div
-        className='p-4'
-        initial={{ opacity: 0, x: 20 }}
-        whileInView={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.3 }}
-      >
-        <div className='flex flex-col gap-6'>
-          <p className='text-primary-100 font-medium'>Ocorreu um erro ao criar o voucher, por favor, volte e tente novamente</p>
-          <Button onClick={() => handleClick(true)} className='mb-4 h-12 text-primary-50'>
-            <FaArrowLeft className='mr-2 h-3 w-3' />
-            <p>Voltar</p>
-          </Button>
-        </div>
-      </motion.div>
-    )
-  }
+/** Shows a pending or paid voucher. `refresh` checks the payment before opening it. */
+export default function VoucherCreatedCard({ voucher, refresh }: {
+  voucher: Extract<NonNullable<SavedVoucher['voucher']>, { type: 'pending' | 'paid' }>
+  refresh: SavedVoucher['refresh']
+}) {
+  const router = useRouter()
 
   async function checkPaymentStatus() {
     try {
-      const reconciliation = await refreshPayment(code);
+      const result = await refresh()
 
-      if (reconciliation.status === "paid" && reconciliation.successUrl) {
-        location.href = reconciliation.successUrl;
+      if (result?.type === "paid") {
+        location.href = result.url;
         return;
       }
+      if (result?.type !== "pending") return;
 
-      if (reconciliation.syncWarning) {
-        toast({ title: "Atualização indisponível", description: reconciliation.syncWarning });
+      if (result.syncWarning) {
+        toast({ title: "Atualização indisponível", description: result.syncWarning });
         return;
       }
-      if (!reconciliation.exists) return location.reload();
-      redirectToPayment();
-    } catch {
-      toast({ title: "Não foi possível atualizar o pagamento", description: "Tente novamente em instantes." });
+      router.push(result.url);
+    } catch (error) {
+      toast({ title: "Não foi possível atualizar o pagamento", description: getVoucherLookupErrorMessage(error) });
     }
   }
 
@@ -85,15 +58,15 @@ export default function VoucherCreatedCard(
       transition={{ duration: 0.3 }}
     >
       <div className='flex flex-col gap-6'>
-        {payment_success_url ? (
+        {voucher.type === 'paid' ? (
           <div className='p-4'>
             <p className='text-green-100 font-medium text-xl mb-4'>Já recebemos seu pagamento, clique no botão abaixo para visualizar o voucher:</p>
-            <Button className='bg-positive-green h-14 text-xl w-full' onClick={() => window.open(payment_success_url)}>Visualizar voucher</Button>
+            <Button className='bg-positive-green h-14 text-xl w-full' onClick={() => window.open(voucher.url)}>Visualizar voucher</Button>
           </div>) : (
           <div className='flex flex-col gap-6'>
             <div className='w-12'><DeleteVoucherCookieBtn label='Voltar' refresh={true} message='Se você já pagou e ainda não está vendo o botão para visualizar o voucher, atualize a pagina e tente novamente.' /></div>
             <p className='text-primary-100 font-medium'>Voucher criado com sucesso! Guarde o codigo abaixo, finalize o pagamento clicando no botão abaixo e volte ao site para utiliza-lo:</p>
-            <h2 className='text-7xl font-bold text-center text-primary-50'>{code}</h2>
+            <h2 className='text-7xl font-bold text-center text-primary-50'>{voucher.code}</h2>
             <Button onClick={checkPaymentStatus} className='bg-positive-green rounded-xl text-center h-14 text-xl w-full flex justify-center items-center font-medium text-primary-50'>
               <p className='translate-y-[-2px]'>Finalizar pagamento</p>
             </Button>

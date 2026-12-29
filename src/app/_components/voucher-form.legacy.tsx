@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@/trpc/react";
+import { useSavedVoucher } from "@/hooks/use-saved-voucher";
 import React, { useEffect, useState } from "react";
 import type { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,16 +8,10 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useRouter } from "next/navigation";
 import { voucherFormSchema } from "@/lib/voucher/types";
-import { cn, formatPaymentUrl, formatPhone } from "@/lib/utils";
+import { cn, formatPhone } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
-import {
-  addCookieVoucher,
-  deleteCookieVoucher,
-  getCookieVoucher,
-} from "../lib";
-import VoucherCreatedCard from "./voucher-created-card";
+import SavedVoucherView from "./saved-voucher-view";
 import { CalendarIcon, ChevronRight, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -34,15 +29,10 @@ export default function LegacyVoucherForm({
 }: {
   testMode?: boolean;
 }) {
-  const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [code, setCode] = useState("");
-  const [init_point, setInitPoint] = useState("");
-  const [payment_sucess_url, setPaymentSuccessUrl] = useState("");
+  const savedVoucher = useSavedVoucher();
   const [referrerURL, setReferrerURL] = useState<string | null>(null);
-
-  const utils = api.useUtils();
 
   // Get all settings from database using a single query
   const settingsQuery = api.settings.getAll.useQuery();
@@ -66,32 +56,6 @@ export default function LegacyVoucherForm({
   const elderlyVoucherPrice = voucherPrice / 2;
   const poolElderlyVoucherPrice = poolVoucherPrice / 2;
 
-  async function checkPaymentStatus(code: string) {
-    const reconciliation = await utils.voucher.reconcilePublicPaymentStatus.fetch({
-      code,
-    });
-    if (reconciliation.status === "paid" && reconciliation.successUrl) {
-      setPaymentSuccessUrl(reconciliation.successUrl);
-      return;
-    }
-
-    const voucher = await utils.voucher.getPublicStatusByCode.fetch({ code });
-    if (!voucher) return deleteCookieVoucher();
-
-    if (voucher.status !== "pending" && voucher.payment_id) {
-      const url = formatPaymentUrl(voucher.preference_id, voucher.payment_id);
-      setPaymentSuccessUrl(url);
-    }
-
-    const preference = await utils.mercadopago.getPublicPreference.fetch({
-      preference_id: voucher.preference_id,
-    });
-
-    if (preference.init_point) {
-      setInitPoint(preference.init_point);
-    }
-  }
-
   useEffect(() => {
     // Avoid an extra Edge request by reading the referrer on the client directly
     const checkReferrer = async () => {
@@ -103,35 +67,8 @@ export default function LegacyVoucherForm({
       }
     };
 
-    async function getPreference() {
-      if (code) {
-        return await checkPaymentStatus(code);
-      }
-      const cookieVoucher = await getCookieVoucher();
-      setCode(cookieVoucher ?? "");
-      if (cookieVoucher) {
-        await checkPaymentStatus(cookieVoucher);
-      }
-    }
-
     void checkReferrer();
-
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible") {
-        void getPreference();
-      }
-    }
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    // Cleanup the event listener on component unmount
-    void getPreference();
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsQuery]);
+  }, []);
 
   type FormSchema = z.infer<typeof voucherFormSchema>;
   const startCheckout = api.voucher.startCheckout.useMutation();
@@ -163,10 +100,6 @@ export default function LegacyVoucherForm({
 
   function normalizePhone(value: string) {
     return value.replace(/\D/g, "");
-  }
-
-  function redirectToPayment() {
-    router.push(init_point);
   }
 
   async function onSubmit(data: FormSchema) {
@@ -220,9 +153,10 @@ export default function LegacyVoucherForm({
         testMode,
         referrerUrl: referrerURL,
       });
-      setCode(checkout.code);
-      await addCookieVoucher(checkout.code);
-      setInitPoint(checkout.initPoint);
+      await savedVoucher.rememberPurchase(
+        { code: checkout.code, phone: data.phone },
+        checkout.initPoint,
+      );
       setIsLoading(false);
     } catch (error) {
       console.error(error);
@@ -237,15 +171,9 @@ export default function LegacyVoucherForm({
     }
   }
 
-  if (code && (init_point || payment_sucess_url)) {
+  if (savedVoucher.voucher) {
     return (
-      <VoucherCreatedCard
-        code={code}
-        init_point={init_point}
-        redirectToPayment={redirectToPayment}
-        setCode={setCode}
-        payment_success_url={payment_sucess_url}
-      />
+      <SavedVoucherView voucher={savedVoucher.voucher} saved={savedVoucher} />
     );
   }
 

@@ -6,7 +6,7 @@
 - `/galeria` — galeria de imagens.
 - `/pagamento` — página de retorno pós-checkout (interpreta status e parâmetros).
 - `/pagamento/aprovado` — página de confirmação de pagamento aprovado.
-- `/voucher` — página de exibição do voucher com base em `code` e `pid` na query.
+- `/voucher` — página de exibição do voucher com base em `code` e `pid` na query. Sem nenhum dos dois, mostra a consulta por código do voucher e telefone usado na compra.
 - `/video` — vídeo de apresentação em tela cheia (~35s). Toca com som quando o navegador permite; se bloquear, começa mudo e o som liga no primeiro toque. Enquanto o vídeo carrega, mostra "Carregando sua experiência". Ao terminar — ou se o vídeo falhar ou demorar mais de 15s para começar — entra direto no site (`/`); um botão pequeno "Quero conhecer" permite pular antes. O arquivo fica em `public/videos/` e é cacheado por 1 ano: ao trocar o vídeo, use um novo nome de arquivo e atualize `VIDEO_SRC` em `src/app/video/video-player.tsx`.
 - `/comprar` — redireciona para `/` (rota legada).
 

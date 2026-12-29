@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@/trpc/react";
+import { useSavedVoucher } from "@/hooks/use-saved-voucher";
 import React, { useEffect, useState } from "react";
 import type { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,17 +17,11 @@ import {
   getVoucherPrice,
   randomCode,
 } from "@/lib/utils/utils";
-import { useRouter } from "next/navigation";
 import { voucherFormSchema } from "@/lib/voucher/types";
-import { cn, formatPaymentUrl, formatPhone } from "@/lib/utils";
+import { cn, formatPhone } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
-import {
-  addCookieVoucher,
-  deleteCookieVoucher,
-  getCookieVoucher,
-  createReferrer,
-} from "../lib";
-import VoucherCreatedCard from "./voucher-created-card";
+import { createReferrer } from "../lib";
+import SavedVoucherView from "./saved-voucher-view";
 import { CalendarIcon, ChevronRight, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -41,15 +36,10 @@ import { getBrazilianDate } from "@/lib/utils/date";
 import NumberInput from "./input/number-input";
 
 export default function TestVoucherForm() {
-  const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [code, setCode] = useState("");
-  const [init_point, setInitPoint] = useState("");
-  const [payment_sucess_url, setPaymentSuccessUrl] = useState("");
+  const savedVoucher = useSavedVoucher();
   const [referrerURL, setReferrerURL] = useState<string | null>(null);
-
-  const utils = api.useUtils();
 
   // Get all settings from database using a single query
   const settingsQuery = api.settings.getAll.useQuery();
@@ -64,24 +54,6 @@ export default function TestVoucherForm() {
     "enable.voucher.half-price.pool.buy": enableHalfPricePoolVoucherBuy = true,
   } = settingsQuery.data ?? {};
 
-  async function checkPaymentStatus(code: string) {
-    const voucher = await utils.voucher.getPublicStatusByCode.fetch({ code });
-    if (!voucher) return deleteCookieVoucher();
-
-    if (voucher.status !== "pending" && voucher.payment_id) {
-      const url = formatPaymentUrl(voucher.preference_id, voucher.payment_id);
-      setPaymentSuccessUrl(url);
-    }
-
-    const preference = await utils.mercadopago.getPublicPreference.fetch({
-      preference_id: voucher.preference_id,
-    });
-
-    if (preference.init_point) {
-      setInitPoint(preference.init_point);
-    }
-  }
-
   useEffect(() => {
     const checkReferrer = async () => {
       try {
@@ -92,35 +64,8 @@ export default function TestVoucherForm() {
       }
     };
 
-    async function getPreference() {
-      if (code) {
-        return await checkPaymentStatus(code);
-      }
-      const cookieVoucher = await getCookieVoucher();
-      setCode(cookieVoucher ?? "");
-      if (cookieVoucher) {
-        await checkPaymentStatus(cookieVoucher);
-      }
-    }
-
     void checkReferrer();
-
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible") {
-        void getPreference();
-      }
-    }
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    // Cleanup the event listener on component unmount
-    void getPreference();
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsQuery]);
+  }, []);
 
   type FormSchema = z.infer<typeof voucherFormSchema>;
   const addVoucher = api.voucher.create.useMutation();
@@ -184,10 +129,6 @@ export default function TestVoucherForm() {
     return res;
   }
 
-  function redirectToPayment() {
-    router.push(init_point);
-  }
-
   async function onSubmit(data: FormSchema) {
     // Guard against disabled feature flags (test variant)
     if (!enableVoucherBuy && (data.adults > 0 || data.elderly > 0)) {
@@ -229,11 +170,9 @@ export default function TestVoucherForm() {
     try {
       setIsLoading(true);
       const rcode = randomCode();
-      setCode(rcode);
       const res = await buyVoucher({ data, code: rcode });
       if (!res?.id || !res?.init_point)
         throw new Error("Falha ao criar preferencia");
-      await addCookieVoucher(rcode);
       const preference_id = res.id;
       const completeData = formatVoucher({
         ...data,
@@ -250,7 +189,10 @@ export default function TestVoucherForm() {
           description:
             "Erro ao criar o voucher, por favor atualize a página e tente novamente",
         });
-      setInitPoint(res.init_point);
+      await savedVoucher.rememberPurchase(
+        { code: rcode, phone: data.phone },
+        res.init_point,
+      );
       if (referrerURL) {
         await createReferrer(rcode, referrerURL);
       }
@@ -261,15 +203,9 @@ export default function TestVoucherForm() {
     }
   }
 
-  if (code && (init_point || payment_sucess_url)) {
+  if (savedVoucher.voucher) {
     return (
-      <VoucherCreatedCard
-        code={code}
-        init_point={init_point}
-        redirectToPayment={redirectToPayment}
-        setCode={setCode}
-        payment_success_url={payment_sucess_url}
-      />
+      <SavedVoucherView voucher={savedVoucher.voucher} saved={savedVoucher} />
     );
   }
 

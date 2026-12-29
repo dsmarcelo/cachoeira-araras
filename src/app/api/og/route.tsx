@@ -4,6 +4,7 @@ import { type NextRequest } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
 import { formatVoucherStatusWithoutBg } from '@/lib/voucher';
+import { readVoucherImageParams } from '@/lib/voucher/image-url';
 
 // Switch OG generation to node runtime to avoid Edge invocations on Vercel Free
 export const runtime = 'nodejs';
@@ -14,17 +15,17 @@ const interSemiBold = fs
   .then((buf) => buf);
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const { name, phone, quantity, price, status, expires_at, code } = Object.fromEntries(searchParams.entries());
+  const params = readVoucherImageParams(request.nextUrl.searchParams);
 
-  if (!name || !phone || !quantity || !status || !code) {
+  if (!params) {
     return new Response('Voucher not found', { status: 404 });
   }
 
+  const { name, phone, quantity, price, status, expires_at, code } = params;
+
   const interSemiBoldFontData = await interSemiBold;
 
-  const expiration_date = expires_at ?? '';
-  const formatedStatus = formatVoucherStatusWithoutBg(status, expiration_date);
+  const formatedStatus = formatVoucherStatusWithoutBg(status, expires_at);
 
   let url = ''
   if (env.NEXT_PUBLIC_VERCEL_URL) {
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
             <div tw='flex font-semibold text-[28px] backdrop-blur-md bg-[#fdd56c] rounded-lg p-2'>{quantity}</div>
             <div tw='flex font-semibold'>{formatedStatus}</div>
           </div>
-          <div tw='flex absolute bottom-6 left-[300px]'>Valor: R$ { Number(price).toFixed(2).replace('.', ',')}</div>
+          <div tw='flex absolute bottom-6 left-[300px]'>Valor: R$ { price.toFixed(2).replace('.', ',')}</div>
           <div tw='flex absolute text-[48px] font-semibold bottom-8 left-[585px]'>{code}</div>
         </div>
       </div>

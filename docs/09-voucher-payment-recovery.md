@@ -16,6 +16,16 @@ Ao retornar do checkout ou abrir o voucher, o servidor consulta a preferência e
 - Após a reconciliação, a página relê apenas seus IDs em uma consulta ao banco, preservando resgates e exclusões concorrentes. Se um voucher deixar de corresponder ao filtro de pendentes, ele sai da página sem iniciar uma varredura das páginas seguintes.
 - A função de conversão foi compartilhada com o webhook. Ela mantém a conversão de tipo já existente do payload recebido da API para `PaymentResponse`; essa tipagem não autoriza a confirmação, que valida vínculo, valor, moeda e status separadamente.
 
+## Consulta pública do voucher
+
+- Consultar ou atualizar um voucher exige o código e o telefone usado na compra. Código inexistente, voucher excluído e telefone incorreto têm a mesma resposta, sem consulta ao Mercado Pago.
+- O telefone é aceito com DDD (10 ou 11 dígitos), com ou sem `+55`, zero inicial e pontuação. Um telefone salvo fora desse formato só corresponde a uma sequência idêntica de dígitos, com pelo menos 10.
+- O link de pagamento é obtido no servidor, depois da conferência, e só para vouchers pendentes, tanto na consulta quanto no voucher salvo no navegador. Os demais vouchers sem pagamento registrado mostram um aviso, sem afirmar que são válidos.
+- São permitidas 10 tentativas incorretas por IP a cada 15 minutos; consultas corretas não contam. O limite fica na memória de cada instância do servidor e recomeça quando ela reinicia, portanto não é um limite global. Requisições sem IP compartilham o mesmo limite.
+- O navegador do comprador guarda código e telefone por 40 dias, em um cookie lido apenas pelo servidor. O telefone salvo não é devolvido à página. Se só o código estiver salvo, o telefone é pedido uma vez.
+- O retorno do pagamento e os links completos do voucher continuam funcionando sem telefone.
+- A imagem compartilhável do voucher mostra o telefone do comprador, que também faz parte do endereço da imagem.
+
 ## Validação
 
 - `pnpm install --frozen-lockfile`: dependências restauradas com autorização; sem alteração no lockfile.
