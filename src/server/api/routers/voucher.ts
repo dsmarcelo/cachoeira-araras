@@ -21,10 +21,6 @@ import { startVoucherCheckout } from "@/server/voucher-purchase-intake";
 import { brazilDateKeyToDate } from "@/server/voucher-expiry";
 import { planVisitDateUpdate } from "@/server/voucher-visit-date";
 import { findVoucherByCode } from "@/server/voucher";
-import { db } from "@/server/db";
-import { env } from "@/env";
-import { normalizePublicBaseUrl } from "@/server/mercadopago-checkout";
-import { sendWhatsAppMessage } from "@/server/whatsapp";
 import { removeSavedVoucher } from "@/lib/voucher/saved-voucher";
 import {
   createAttemptLimiter,
@@ -88,46 +84,12 @@ const publicVoucherAccessInput = z.object({
   phone: z.string().trim().max(30),
 });
 
-function getPublicSiteBaseUrl() {
-  const primary = (env.URL ?? "").trim();
-  if (primary) return normalizePublicBaseUrl(primary);
-  if (env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL?.trim()) {
-    return normalizePublicBaseUrl(
-      `https://${env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL.trim()}`,
-    );
-  }
-  if (env.NEXT_PUBLIC_VERCEL_URL?.trim()) {
-    return normalizePublicBaseUrl(
-      `https://${env.NEXT_PUBLIC_VERCEL_URL.trim()}`,
-    );
-  }
-  return "http://localhost:3000";
-}
-
 // One limiter for both public lookups, so they share the same attempts.
 const voucherPublicAccess = createVoucherPublicAccess({
   limiter: createAttemptLimiter(),
-  resendLimiter: createAttemptLimiter({ limit: 3, windowMs: 15 * 60 * 1000 }),
   findVoucher: findVoucherByCode,
-  findActiveVouchersByPhone: async (lastDigits) => {
-    const { today } = getTodayRange();
-    return await db.voucher.findMany({
-      where: {
-        deletedAt: null,
-        status: { in: ["valid", "pending"] },
-        phone: { contains: lastDigits },
-        OR: [{ expires_at: null }, { expires_at: { gte: today } }],
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: 20,
-    });
-  },
   syncPayment: (voucher) => syncVoucherPayment(voucher, undefined, true),
   formatSuccessUrl: formatPaymentUrl,
-  formatVoucherUrl: (code, paymentId) =>
-    `${getPublicSiteBaseUrl()}/voucher?code=${code}&pid=${paymentId}`,
-  lookupPageUrl: `${getPublicSiteBaseUrl()}/voucher`,
-  sendWhatsApp: sendWhatsAppMessage,
   getCheckoutUrl: async (preferenceId) => {
     // Failures are already reported by the Mercado Pago service.
     const preference = await getMercadoPagoPreference(preferenceId).catch(
@@ -303,16 +265,6 @@ export const voucherRouter = createTRPCRouter({
 
     return result;
   }),
-
-  // Sends active voucher links to the buyer's WhatsApp without leaking ownership.
-  resendVouchersByWhatsApp: publicProcedure
-    .input(z.object({ phone: z.string().trim().max(30) }))
-    .mutation(({ ctx, input }) =>
-      voucherPublicAccess.resendVouchersByPhone({
-        phone: input.phone,
-        clientIp: getClientIp(ctx.headers),
-      }),
-    ),
 
   findAdminPage: adminProcedure
     .input(adminVoucherListInput)

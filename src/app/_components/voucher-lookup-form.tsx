@@ -1,11 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Search } from "lucide-react";
+import { HelpCircle, MapPin, Receipt, Search, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { FaWhatsapp } from "react-icons/fa";
 import type { z } from "zod";
 
 import { addCookieVoucher } from "@/app/lib";
@@ -19,19 +18,18 @@ import {
   NO_PENDING_PAYMENT_MESSAGE,
   PAYMENT_UNAVAILABLE_MESSAGE,
 } from "@/lib/voucher/lookup-result";
-import { voucherLookupSchema, voucherResendSchema } from "@/lib/voucher/types";
+import { voucherLookupSchema } from "@/lib/voucher/types";
 import { api } from "@/trpc/react";
 
 import DeviceSavedVouchers from "./device-saved-vouchers";
 
 type LookupValues = z.infer<typeof voucherLookupSchema>;
-type ResendValues = z.infer<typeof voucherResendSchema>;
 
 /**
  * Customer voucher recovery hub:
  * 1. Vouchers already saved in this browser's httpOnly cookie.
  * 2. Direct lookup by 4-character code + phone.
- * 3. Fallback WhatsApp resend using only the purchase phone.
+ * 3. Guidance when the customer forgot the voucher code.
  */
 export default function VoucherLookupForm() {
   const router = useRouter();
@@ -42,17 +40,9 @@ export default function VoucherLookupForm() {
   const [notice, setNotice] = useState<string | null>(null);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
 
-  const [resendMessage, setResendMessage] = useState<string | null>(null);
-  const [resendError, setResendError] = useState<string | null>(null);
-
   const lookupForm = useForm<LookupValues>({
     resolver: zodResolver(voucherLookupSchema),
     defaultValues: { code: "", phone: "" },
-  });
-
-  const resendForm = useForm<ResendValues>({
-    resolver: zodResolver(voucherResendSchema),
-    defaultValues: { phone: "" },
   });
 
   async function onLookupSubmit(access: LookupValues) {
@@ -85,26 +75,13 @@ export default function VoucherLookupForm() {
     }
   }
 
-  async function onResendSubmit({ phone }: ResendValues) {
-    setResendMessage(null);
-    setResendError(null);
-    try {
-      const result =
-        await client.voucher.resendVouchersByWhatsApp.mutate({ phone });
-      setResendMessage(result.message);
-      resendForm.reset();
-    } catch (error) {
-      setResendError(getVoucherLookupErrorMessage(error));
-    }
-  }
-
   return (
     <main className="flex w-full flex-col items-center gap-6 bg-bg-blue px-4 pb-24 pt-8 text-primary-50">
       <div className="grid max-w-lg gap-2 text-center">
         <h1 className="text-2xl font-bold text-primary-100">Meus vouchers</h1>
         <p className="text-sm text-primary-100/80">
-          Acesse os vouchers comprados neste dispositivo, consulte pelo código
-          ou receba novamente no WhatsApp.
+          Acesse os vouchers comprados neste dispositivo ou consulte pelo código
+          e telefone.
         </p>
       </div>
 
@@ -126,10 +103,10 @@ export default function VoucherLookupForm() {
             Consultar código
           </TabsTrigger>
           <TabsTrigger
-            value="whatsapp"
+            value="help"
             className="h-10 gap-2 rounded-lg text-sm font-semibold data-[state=active]:bg-bg-blue data-[state=active]:text-primary-50"
           >
-            <FaWhatsapp className="h-4 w-4" />
+            <HelpCircle className="h-4 w-4" />
             Esqueci o código
           </TabsTrigger>
         </TabsList>
@@ -211,67 +188,65 @@ export default function VoucherLookupForm() {
           </form>
         </TabsContent>
 
-        <TabsContent value="whatsapp" className="mt-4">
-          <form
-            onSubmit={resendForm.handleSubmit(onResendSubmit)}
-            className="grid w-full gap-4 rounded-xl bg-dark-blue p-4 [&_input]:h-12 [&_input]:rounded-xl [&_input]:bg-primary-50 [&_input]:text-bg-blue [&_label]:text-base [&_label]:leading-none"
-          >
+        <TabsContent value="help" className="mt-4">
+          <div className="grid w-full gap-4 rounded-xl bg-dark-blue p-4">
             <div className="grid gap-1">
               <h2 className="text-lg font-bold text-primary-100">
-                Reenviar meus vouchers no WhatsApp
+                Não encontrou o código do seu voucher?
               </h2>
               <p className="text-sm text-primary-100/80">
-                Esqueceu o código ou trocou de aparelho? Digite o telefone usado
-                na compra e enviaremos os links dos seus vouchers ativos direto
-                no seu WhatsApp.
+                Não se preocupe — veja como localizar seu voucher:
               </p>
             </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="resend-phone">Telefone usado na compra</Label>
-              <Input
-                id="resend-phone"
-                type="tel"
-                autoComplete="tel"
-                placeholder="(XX) 99999-9999"
-                maxLength={20}
-                aria-invalid={Boolean(resendForm.formState.errors.phone)}
-                {...resendForm.register("phone")}
-              />
-              {resendForm.formState.errors.phone && (
-                <p role="alert" className="text-base font-medium text-red-400">
-                  {resendForm.formState.errors.phone.message}
-                </p>
-              )}
-            </div>
+            <ul className="grid gap-3 text-sm text-primary-100/90">
+              <li className="flex items-start gap-3 rounded-xl border border-primary-400/20 bg-bg-blue/40 p-3">
+                <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-primary-200" />
+                <div>
+                  <p className="font-semibold text-primary-50">
+                    Comprou neste mesmo celular?
+                  </p>
+                  <p className="text-primary-100/80">
+                    Seus vouchers ficam salvos automaticamente na seção{" "}
+                    <span className="font-medium text-primary-50">
+                      Salvos neste dispositivo
+                    </span>{" "}
+                    no topo desta página.
+                  </p>
+                </div>
+              </li>
 
-            {resendError && (
-              <p role="alert" className="text-base font-medium text-red-400">
-                {resendError}
-              </p>
-            )}
+              <li className="flex items-start gap-3 rounded-xl border border-primary-400/20 bg-bg-blue/40 p-3">
+                <Receipt className="mt-0.5 h-5 w-5 shrink-0 text-primary-200" />
+                <div>
+                  <p className="font-semibold text-primary-50">
+                    Confira o comprovante do Mercado Pago
+                  </p>
+                  <p className="text-primary-100/80">
+                    O código de 4 caracteres aparece na descrição do pagamento
+                    no app ou no e-mail de confirmação do Mercado Pago.
+                  </p>
+                </div>
+              </li>
 
-            {resendMessage && (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-xl bg-positive-green/20 p-3 text-sm font-medium text-green-200"
-              >
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-green-300" />
-                <p>{resendMessage}</p>
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              disabled={resendForm.formState.isSubmitting}
-              className="h-14 w-full gap-2 rounded-xl bg-positive-green text-lg font-semibold hover:bg-positive-green/80"
-            >
-              <FaWhatsapp className="h-5 w-5" />
-              {resendForm.formState.isSubmitting
-                ? "Enviando..."
-                : "Reenviar no WhatsApp"}
-            </Button>
-          </form>
+              <li className="flex items-start gap-3 rounded-xl border border-primary-400/20 bg-bg-blue/40 p-3">
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-primary-200" />
+                <div>
+                  <p className="font-semibold text-primary-50">
+                    Apresente seus dados na portaria
+                  </p>
+                  <p className="text-primary-100/80">
+                    Caso não encontre o código, informe o{" "}
+                    <span className="font-medium text-primary-50">
+                      nome e o telefone usados na compra
+                    </span>{" "}
+                    na portaria do parque para nossa equipe localizar seu
+                    voucher.
+                  </p>
+                </div>
+              </li>
+            </ul>
+          </div>
         </TabsContent>
       </Tabs>
     </main>
