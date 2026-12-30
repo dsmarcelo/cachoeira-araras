@@ -14,6 +14,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import type { SavedVoucherItem } from "@/hooks/use-saved-voucher";
+import { getVoucherLookupErrorMessage } from "@/hooks/use-vouchers";
 import {
   NO_PENDING_PAYMENT_MESSAGE,
   PAYMENT_UNAVAILABLE_MESSAGE,
@@ -96,12 +97,24 @@ export default function DeviceSavedVouchers({
   const [confirmingCode, setConfirmingCode] = useState<string | null>(null);
   const [removingCode, setRemovingCode] = useState<string | null>(null);
 
-  if (vouchers.length === 0) return null;
+  const [actionError, setActionError] = useState<string | null>(null);
+  const alertMessage = actionError ?? warning;
+
+  if (vouchers.length === 0) {
+    return alertMessage ? (
+      <p role="alert" className="text-center font-medium text-amber-200">
+        {alertMessage}
+      </p>
+    ) : null;
+  }
 
   async function handleRefresh() {
     setRefreshing(true);
+    setActionError(null);
     try {
       await onRefresh();
+    } catch (error) {
+      setActionError(getVoucherLookupErrorMessage(error));
     } finally {
       setRefreshing(false);
     }
@@ -109,8 +122,11 @@ export default function DeviceSavedVouchers({
 
   async function handleRemove(code: string) {
     setRemovingCode(code);
+    setActionError(null);
     try {
       await onRemove(code);
+    } catch {
+      setActionError("Não foi possível remover o voucher. Tente novamente.");
     } finally {
       setRemovingCode(null);
     }
@@ -146,9 +162,9 @@ export default function DeviceSavedVouchers({
         </Button>
       </div>
 
-      {warning && (
+      {alertMessage && (
         <p role="alert" className="text-sm font-medium text-amber-200">
-          {warning}
+          {alertMessage}
         </p>
       )}
 

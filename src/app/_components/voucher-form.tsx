@@ -109,11 +109,13 @@ export default function VoucherForm({
         testMode,
         referrerUrl: referrerURL,
       });
+      // The voucher exists from here on: show it even if saving the cookie fails,
+      // so the customer does not buy it again.
+      setBuyingAnother(false);
       await savedVoucher.rememberPurchase(
         { code: checkout.code, phone: data.phone },
         checkout.initPoint,
       );
-      setBuyingAnother(false);
       setIsLoading(false);
     } catch (error) {
       console.error(error);
@@ -156,13 +158,13 @@ export default function VoucherForm({
   return (
     <div className="mx-auto w-full bg-dark-blue">
       <div className="border-none bg-dark-blue p-4 text-primary-50">
-        {buyingAnother && savedVoucher.vouchers.length > 0 && (
+        {buyingAnother && savedVoucher.savedCount > 0 && (
           <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-primary-400/20 bg-bg-blue/40 px-3 py-2 text-sm text-primary-100">
             <span className="inline-flex items-center gap-1.5">
               <Ticket className="h-4 w-4 shrink-0" />
-              {savedVoucher.vouchers.length === 1
+              {savedVoucher.savedCount === 1
                 ? "1 voucher salvo neste dispositivo"
-                : `${savedVoucher.vouchers.length} vouchers salvos neste dispositivo`}
+                : `${savedVoucher.savedCount} vouchers salvos neste dispositivo`}
             </span>
             <Link
               href="/voucher"
