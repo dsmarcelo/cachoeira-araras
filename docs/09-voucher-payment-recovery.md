@@ -22,7 +22,7 @@ Ao retornar do checkout ou abrir o voucher, o servidor consulta a preferência e
 - O telefone é aceito com DDD (10 ou 11 dígitos), com ou sem `+55`, zero inicial e pontuação. Um telefone salvo fora desse formato só corresponde a uma sequência idêntica de dígitos, com pelo menos 10.
 - O link de pagamento é obtido no servidor, depois da conferência, e só para vouchers pendentes, tanto na consulta quanto no voucher salvo no navegador. Os demais vouchers sem pagamento registrado mostram um aviso, sem afirmar que são válidos.
 - São permitidas 10 tentativas incorretas por IP a cada 15 minutos; consultas corretas não contam. O limite fica na memória de cada instância do servidor e recomeça quando ela reinicia, portanto não é um limite global. Requisições sem IP compartilham o mesmo limite.
-- O navegador do comprador guarda código e telefone por 40 dias, em um cookie lido apenas pelo servidor. O telefone salvo não é devolvido à página. Se só o código estiver salvo, o telefone é pedido uma vez.
+- O navegador do comprador guarda código e telefone dos 10 vouchers mais recentes por 40 dias, em um cookie lido apenas pelo servidor. A página de compra atualiza só o mais recente; `/voucher` atualiza todos, um por vez. O telefone salvo não é devolvido à página. Se só o código estiver salvo, o telefone é pedido uma vez.
 - O retorno do pagamento e os links completos do voucher continuam funcionando sem telefone.
 - A imagem compartilhável do voucher mostra o telefone do comprador, que também faz parte do endereço da imagem.
 

@@ -2,7 +2,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api } from "@/trpc/server";
-import { serializeSavedVoucher } from "@/lib/voucher/saved-voucher";
+import {
+  removeSavedVouchers,
+  upsertSavedVoucher,
+} from "@/lib/voucher/saved-voucher";
 import { type VoucherSchema } from "@/lib/voucher/types";
 import { formateDateDayMonthYear, formatPhone, formatToBRL } from "@/lib/utils";
 import { formatVoucherUrl } from "@/lib/utils/utils";
@@ -46,24 +49,39 @@ export async function requireAdmin() {
   return user;
 }
 
-/** Remembers the voucher in the buyer's browser for 40 days. */
+const VOUCHER_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: 60 * 60 * 24 * 40,
+};
+
+/** Remembers a voucher in the buyer's browser for 40 days without overwriting earlier ones. */
 export async function addCookieVoucher(code: string, phone: string) {
   // Next.js 16 exposes request cookies asynchronously. Resolve the store once
   // per server action so future cookie option changes stay centralized here.
   const cookieStore = await cookies();
+  const existing = cookieStore.get("voucher")?.value;
 
-  cookieStore.set("voucher", serializeSavedVoucher(code, phone), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 40,
-  });
+  cookieStore.set(
+    "voucher",
+    upsertSavedVoucher(existing, { code, phone }),
+    VOUCHER_COOKIE_OPTIONS,
+  );
 }
 
-export async function deleteCookieVoucher() {
+/** Removes the given vouchers from the buyer's browser and keeps the others. */
+export async function removeCookieVouchers(codes: string[]) {
   const cookieStore = await cookies();
-  cookieStore.delete("voucher");
+  const next = removeSavedVouchers(cookieStore.get("voucher")?.value, codes);
+
+  if (!next) {
+    cookieStore.delete("voucher");
+    return;
+  }
+
+  cookieStore.set("voucher", next, VOUCHER_COOKIE_OPTIONS);
 }
 
 export async function deleteVoucher(code: string) {

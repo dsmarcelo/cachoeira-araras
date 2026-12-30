@@ -64,7 +64,7 @@ export default function VoucherCreatedCard({ voucher, refresh }: {
             <Button className='bg-positive-green h-14 text-xl w-full' onClick={() => window.open(voucher.url)}>Visualizar voucher</Button>
           </div>) : (
           <div className='flex flex-col gap-6'>
-            <div className='w-12'><DeleteVoucherCookieBtn label='Voltar' refresh={true} message='Se você já pagou e ainda não está vendo o botão para visualizar o voucher, atualize a pagina e tente novamente.' /></div>
+            <div className='w-12'><DeleteVoucherCookieBtn code={voucher.code} label='Voltar' refresh={true} message='Se você já pagou e ainda não está vendo o botão para visualizar o voucher, atualize a pagina e tente novamente.' /></div>
             <p className='text-primary-100 font-medium'>Voucher criado com sucesso! Guarde o codigo abaixo, finalize o pagamento clicando no botão abaixo e volte ao site para utiliza-lo:</p>
             <h2 className='text-7xl font-bold text-center text-primary-50'>{voucher.code}</h2>
             <Button onClick={checkPaymentStatus} className='bg-positive-green rounded-xl text-center h-14 text-xl w-full flex justify-center items-center font-medium text-primary-50'>

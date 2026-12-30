@@ -234,6 +234,18 @@ export const voucherRouter = createTRPCRouter({
     ),
   ),
 
+  // Does not write the cookie: this response can arrive after a purchase saved a
+  // new voucher and would overwrite it. The browser asks for the removal instead.
+  refreshSavedVouchers: publicProcedure
+    .input(z.object({ all: z.boolean() }))
+    .mutation(async ({ ctx, input }) =>
+      voucherPublicAccess.refreshSavedList(
+        (await cookies()).get("voucher")?.value,
+        getClientIp(ctx.headers),
+        input,
+      ),
+    ),
+
   findAdminPage: adminProcedure
     .input(adminVoucherListInput)
     .query(async ({ ctx, input }) => {

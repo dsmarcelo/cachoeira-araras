@@ -1,9 +1,13 @@
-import PaymentCard from "./payment-card";
-import VoucherCard from "./voucher-card";
-import DeleteVoucherCookieBtn from "./delete-voucher-cookie-btn";
-import RefreshVoucherButton from "./refresh-voucher-button";
-import VoucherLoadError from "./voucher-load-error";
+import Link from "next/link";
+import { Plus, Ticket } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import type { loadCustomerVoucher } from "@/server/load-customer-voucher";
+
+import PaymentCard from "./payment-card";
+import RefreshVoucherButton from "./refresh-voucher-button";
+import VoucherCard from "./voucher-card";
+import VoucherLoadError from "./voucher-load-error";
 
 export default function CustomerVoucher({
   data,
@@ -37,7 +41,28 @@ export default function CustomerVoucher({
         )}
         <VoucherCard data={voucher} />
         {(!confirmed || syncWarning) && <RefreshVoucherButton />}
-        <DeleteVoucherCookieBtn />
+        <div className="flex w-full flex-col gap-3">
+          <Button
+            asChild
+            variant="outline"
+            className="h-12 w-full gap-2 rounded-xl border-primary-400/30 bg-dark-blue text-base text-primary-50 hover:bg-dark-blue/80 hover:text-primary-50"
+          >
+            <Link href="/voucher">
+              <Ticket className="h-4 w-4" />
+              Ver meus vouchers
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant="ghost"
+            className="h-11 w-full gap-2 rounded-xl text-base text-primary-100 hover:bg-dark-blue/40 hover:text-primary-50"
+          >
+            <Link href="/">
+              <Plus className="h-4 w-4" />
+              Comprar outro voucher
+            </Link>
+          </Button>
+        </div>
       </div>
     </div>
   );
