@@ -30,10 +30,7 @@ Partially implemented.
 
 ### Remaining Work
 
-- Audit and migrate any remaining callers of `mercadopago.create` + `voucher.create`.
-- Decide whether old public procedures should remain for compatibility or be removed.
 - Add operational monitoring for Mercado Pago preferences created without persisted vouchers.
-- Consider whether `src/lib/utils/utils.ts` still needs old env-based price helpers.
 
 ### Suggested Validation
 

@@ -9,8 +9,6 @@ import { voucherSchema } from "@/lib/voucher/types";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { getAllSettings } from "@/lib/settings";
-import { validateVoucherPurchase } from "@/server/voucher-purchase";
 import { formatPaymentUrl } from "@/lib/utils";
 import {
   getMercadoPagoPayment,
@@ -74,10 +72,6 @@ const adminSalesSummaryInput = z.object({
   from: z.date().optional(),
   to: z.date().optional(),
 });
-const createVoucherInput = voucherSchema.extend({
-  testMode: z.boolean().optional().default(false),
-});
-
 const publicVoucherAccessInput = z.object({
   code: z.string().trim().toLowerCase().min(3).max(4),
   phone: z.string().trim().max(30),
@@ -183,36 +177,6 @@ export const voucherRouter = createTRPCRouter({
         canUseTestMode:
           ctx.session?.user.role === "admin" ||
           ctx.session?.user.role === "employee",
-      });
-    }),
-
-  create: publicProcedure
-    .input(createVoucherInput)
-    .mutation(async ({ ctx, input }) => {
-      const { testMode, ...voucherData } = input;
-      const settings = await getAllSettings();
-      const validation = validateVoucherPurchase(
-        {
-          adults: input.adults,
-          elderly: input.elderly,
-          adults_pool: input.adults_pool,
-          elderly_pool: input.elderly_pool,
-          intendedDate: input.expires_at,
-          testMode,
-        },
-        {
-          canUseTestMode:
-            ctx.session?.user.role === "admin" ||
-            ctx.session?.user.role === "employee",
-          settings,
-        },
-      );
-
-      return await ctx.db.voucher.create({
-        data: {
-          ...voucherData,
-          price: validation.price,
-        },
       });
     }),
 

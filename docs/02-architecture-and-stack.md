@@ -31,8 +31,7 @@
 ### Fluxo de compra
 
 - `voucher-form` coleta dados.
-- Chama `mercadopago.create` para gerar preferência.
-- Cria voucher no banco (`voucher.create`) com `preference_id`.
+- Chama `voucher.startCheckout`, que no servidor calcula o preço, cria a preferência e grava o voucher pendente.
 - Redireciona para `init_point` do Mercado Pago.
 
 ### Fluxo de confirmação de pagamento
