@@ -230,24 +230,26 @@ export function createVoucherPublicAccess(deps: VoucherPublicAccessDeps) {
       return await reconcilePayment({ code, phone, clientIp });
     },
 
-    /** Refreshes all vouchers saved in this browser's cookie without leaking phones. */
-    async refreshSavedList(cookie: string | undefined, clientIp: string) {
-      const entries = parseSavedVouchers(cookie);
-      if (entries.length === 0) {
-        return {
-          vouchers: [] as SavedVoucherSummary[],
-          removedCodes: [] as string[],
-        };
-      }
-
+    /**
+     * Refreshes the vouchers saved in this browser's cookie without leaking phones.
+     * Every voucher costs database and Mercado Pago calls, so pages that show only
+     * the most recent one leave `all` off. The caller removes `removedCodes`.
+     */
+    async refreshSavedList(
+      cookie: string | undefined,
+      clientIp: string,
+      { all }: { all: boolean },
+    ) {
+      // A malformed cookie is read as one long code that can contain the phone, so
+      // it is ignored and never returned.
+      const entries = parseSavedVouchers(cookie).filter(({ code }) =>
+        /^[a-z0-9]{3,4}$/i.test(code),
+      );
       const vouchers: SavedVoucherSummary[] = [];
       const removedCodes: string[] = [];
 
       for (const entry of entries) {
-        if (!/^[a-z0-9]{3,4}$/i.test(entry.code)) {
-          removedCodes.push(entry.code);
-          continue;
-        }
+        if (!all && vouchers.length > 0) break;
         if (entry.phone === null) {
           vouchers.push({ type: "phone-needed", code: entry.code });
           continue;
@@ -280,7 +282,11 @@ export function createVoucherPublicAccess(deps: VoucherPublicAccessDeps) {
         }
       }
 
-      return { vouchers, removedCodes };
+      return {
+        vouchers,
+        removedCodes,
+        savedCount: entries.length - removedCodes.length,
+      };
     },
   };
 }

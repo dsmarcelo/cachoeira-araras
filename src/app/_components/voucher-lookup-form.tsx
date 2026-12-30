@@ -34,7 +34,7 @@ type LookupValues = z.infer<typeof voucherLookupSchema>;
 export default function VoucherLookupForm() {
   const router = useRouter();
   const { client } = api.useUtils();
-  const saved = useSavedVoucher();
+  const saved = useSavedVoucher({ all: true });
 
   const [message, setMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

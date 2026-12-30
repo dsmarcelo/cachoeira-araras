@@ -294,7 +294,7 @@ await test("refreshes multiple saved vouchers and prunes missing ones without le
     { code: "9999", phone: null },
   ]);
 
-  const result = await access.refreshSavedList(cookie, clientIp);
+  const result = await access.refreshSavedList(cookie, clientIp, { all: true });
   assert.deepEqual(result.removedCodes, ["gone"]);
   assert.equal(result.vouchers.length, 3);
   assert.equal(result.vouchers[0]?.type, "paid");
@@ -303,4 +303,29 @@ await test("refreshes multiple saved vouchers and prunes missing ones without le
   assert.equal(result.vouchers[1]?.code, "a1b2");
   assert.deepEqual(result.vouchers[2], { type: "phone-needed", code: "9999" });
   assert.ok(!/999999999|phone":/.test(JSON.stringify(result)), "no phone in result");
+});
+
+await test("checks only the most recent voucher unless all are asked for", async () => {
+  const { access, calls } = setup(pendingVoucher());
+  const cookie = serializeSavedVouchers([
+    { code: "gone", phone },
+    { code: "a1b2", phone },
+    { code: "c3d4", phone },
+  ]);
+  const result = await access.refreshSavedList(cookie, clientIp, { all: false });
+  assert.deepEqual(result.vouchers.map(({ code }) => code), ["a1b2"]);
+  assert.deepEqual(result.removedCodes, ["gone"]);
+  assert.equal(result.savedCount, 2);
+  assert.deepEqual(calls, { find: 2, sync: 1, checkout: 1 });
+});
+
+await test("never returns a malformed cookie, which can contain the phone", async () => {
+  const { access, calls } = setup(pendingVoucher());
+  const result = await access.refreshSavedList(
+    `{"code":"a1b2","phone":"${phone}"`,
+    clientIp,
+    { all: true },
+  );
+  assert.deepEqual(result, { vouchers: [], removedCodes: [], savedCount: 0 });
+  assert.equal(calls.find, 0);
 });

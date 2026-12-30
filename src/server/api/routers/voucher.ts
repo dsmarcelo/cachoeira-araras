@@ -21,7 +21,6 @@ import { startVoucherCheckout } from "@/server/voucher-purchase-intake";
 import { brazilDateKeyToDate } from "@/server/voucher-expiry";
 import { planVisitDateUpdate } from "@/server/voucher-visit-date";
 import { findVoucherByCode } from "@/server/voucher";
-import { removeSavedVoucher } from "@/lib/voucher/saved-voucher";
 import {
   createAttemptLimiter,
   createVoucherPublicAccess,
@@ -235,36 +234,17 @@ export const voucherRouter = createTRPCRouter({
     ),
   ),
 
-  // Reads all vouchers saved in this browser's cookie and prunes stale codes.
-  refreshSavedVouchers: publicProcedure.mutation(async ({ ctx }) => {
-    const cookieStore = await cookies();
-    const rawCookie = cookieStore.get("voucher")?.value;
-    const result = await voucherPublicAccess.refreshSavedList(
-      rawCookie,
-      getClientIp(ctx.headers),
-    );
-
-    if (result.removedCodes.length > 0 && rawCookie) {
-      let next: string | null = rawCookie;
-      for (const code of result.removedCodes) {
-        if (!next) break;
-        next = removeSavedVoucher(next, code);
-      }
-      if (!next) {
-        cookieStore.delete("voucher");
-      } else {
-        cookieStore.set("voucher", next, {
-          httpOnly: true,
-          sameSite: "lax",
-          secure: process.env.NODE_ENV === "production",
-          path: "/",
-          maxAge: 60 * 60 * 24 * 40,
-        });
-      }
-    }
-
-    return result;
-  }),
+  // Does not write the cookie: this response can arrive after a purchase saved a
+  // new voucher and would overwrite it. The browser asks for the removal instead.
+  refreshSavedVouchers: publicProcedure
+    .input(z.object({ all: z.boolean() }))
+    .mutation(async ({ ctx, input }) =>
+      voucherPublicAccess.refreshSavedList(
+        (await cookies()).get("voucher")?.value,
+        getClientIp(ctx.headers),
+        input,
+      ),
+    ),
 
   findAdminPage: adminProcedure
     .input(adminVoucherListInput)

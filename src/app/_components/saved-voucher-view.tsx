@@ -33,7 +33,7 @@ export default function SavedVoucherView({
     );
   }
 
-  const totalSaved = saved.vouchers.length;
+  const totalSaved = saved.savedCount;
 
   return (
     <div className="grid gap-3">
@@ -44,7 +44,7 @@ export default function SavedVoucherView({
       )}
       {voucher.type === "no-pending-payment" ? (
         <div className="flex flex-col gap-6 p-4">
-          <DeleteVoucherCookieBtn label="Voltar" refresh />
+          <DeleteVoucherCookieBtn code={voucher.code} label="Voltar" refresh />
           <h2 className="text-center text-7xl font-bold text-primary-50">
             {voucher.code}
           </h2>

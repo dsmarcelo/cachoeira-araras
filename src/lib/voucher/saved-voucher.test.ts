@@ -4,7 +4,7 @@ import {
   MAX_SAVED_VOUCHERS,
   parseSavedVoucher,
   parseSavedVouchers,
-  removeSavedVoucher,
+  removeSavedVouchers,
   serializeSavedVoucher,
   serializeSavedVouchers,
   upsertSavedVoucher,
@@ -85,11 +85,11 @@ await test("removes a single voucher and returns null when the last is removed",
     { code: "c3d4", phone: "11988888888" },
   ]);
 
-  const afterFirstRemove = removeSavedVoucher(cookie, "A1B2");
+  const afterFirstRemove = removeSavedVouchers(cookie, ["A1B2"]);
   assert.deepEqual(parseSavedVouchers(afterFirstRemove ?? undefined), [
     { code: "c3d4", phone: "11988888888" },
   ]);
 
-  const afterSecondRemove = removeSavedVoucher(afterFirstRemove ?? undefined, "c3d4");
+  const afterSecondRemove = removeSavedVouchers(afterFirstRemove ?? undefined, ["c3d4"]);
   assert.equal(afterSecondRemove, null);
 });

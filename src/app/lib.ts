@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api } from "@/trpc/server";
 import {
-  removeSavedVoucher,
+  removeSavedVouchers,
   upsertSavedVoucher,
 } from "@/lib/voucher/saved-voucher";
 import { type VoucherSchema } from "@/lib/voucher/types";
@@ -71,10 +71,10 @@ export async function addCookieVoucher(code: string, phone: string) {
   );
 }
 
-/** Removes a single voucher from the buyer's browser cookie. */
-export async function removeCookieVoucher(code: string) {
+/** Removes the given vouchers from the buyer's browser and keeps the others. */
+export async function removeCookieVouchers(codes: string[]) {
   const cookieStore = await cookies();
-  const next = removeSavedVoucher(cookieStore.get("voucher")?.value, code);
+  const next = removeSavedVouchers(cookieStore.get("voucher")?.value, codes);
 
   if (!next) {
     cookieStore.delete("voucher");
@@ -82,11 +82,6 @@ export async function removeCookieVoucher(code: string) {
   }
 
   cookieStore.set("voucher", next, VOUCHER_COOKIE_OPTIONS);
-}
-
-export async function deleteCookieVoucher() {
-  const cookieStore = await cookies();
-  cookieStore.delete("voucher");
 }
 
 export async function deleteVoucher(code: string) {

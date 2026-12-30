@@ -123,14 +123,14 @@ export function upsertSavedVoucher(
   return serializeSavedVouchers([{ code, phone: entry.phone }, ...withoutCurrent]);
 }
 
-/** Removes a voucher by code from the cookie, or returns null when none remain. */
-export function removeSavedVoucher(
+/** Removes vouchers by code from the cookie, or returns null when none remain. */
+export function removeSavedVouchers(
   currentCookie: string | undefined,
-  code: string,
+  codes: string[],
 ): string | null {
-  const target = normalizeCode(code);
+  const targets = new Set(codes.map(normalizeCode));
   const remaining = parseSavedVouchers(currentCookie).filter(
-    (item) => normalizeCode(item.code) !== target,
+    (item) => !targets.has(normalizeCode(item.code)),
   );
   if (remaining.length === 0) return null;
   return serializeSavedVouchers(remaining);

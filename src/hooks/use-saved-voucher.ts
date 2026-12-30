@@ -2,15 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import {
-  addCookieVoucher,
-  deleteCookieVoucher,
-  removeCookieVoucher,
-} from "@/app/lib";
-import {
-  getVoucherLookupErrorCode,
-  getVoucherLookupErrorMessage,
-} from "@/hooks/use-vouchers";
+import { addCookieVoucher, removeCookieVouchers } from "@/app/lib";
+import { getVoucherLookupErrorMessage } from "@/hooks/use-vouchers";
+import { MAX_SAVED_VOUCHERS } from "@/lib/voucher/saved-voucher";
 import { PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/voucher/lookup-result";
 import { api, type RouterInputs, type RouterOutputs } from "@/trpc/react";
 
@@ -54,13 +48,15 @@ function mergeVoucherItem(
 }
 
 /**
- * All vouchers remembered by this browser. Loads on mount and again when the
- * tab becomes visible. The server reads saved phones from the httpOnly cookie
+ * Vouchers remembered by this browser: the most recent one, or every one with
+ * `all`. Loads on mount and again when the tab becomes visible. The server reads saved phones from the httpOnly cookie
  * and never sends them here; only a phone typed on this page is kept in memory.
  */
-export function useSavedVoucher() {
+export function useSavedVoucher({ all = false } = {}) {
   const { client } = api.useUtils();
   const [vouchers, setVouchers] = useState<SavedVoucherItem[]>([]);
+  // Saved in the cookie, including the ones not loaded here.
+  const [savedCount, setSavedCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [warning, setWarning] = useState<string | null>(null);
   // Bought on this page: stays on screen even if a refresh fails.
@@ -105,26 +101,7 @@ export function useSavedVoucher() {
     });
   }, []);
 
-  const forget = useCallback(async () => {
-    await deleteCookieVoucher();
-    latestRef.current += 1;
-    purchaseRef.current = null;
-    setVouchers([]);
-    setWarning(null);
-  }, []);
-
-  const forgetOne = useCallback(async (code: string) => {
-    await removeCookieVoucher(code);
-    latestRef.current += 1;
-    if (purchaseRef.current?.code.toLowerCase() === code.toLowerCase()) {
-      purchaseRef.current = null;
-    }
-    setVouchers((current) =>
-      current.filter((item) => item.code.toLowerCase() !== code.toLowerCase()),
-    );
-  }, []);
-
-  /** Checks payment status for all saved vouchers. Returns the primary item or null. */
+  /** Checks payment status of the loaded vouchers. Returns the primary item or null. */
   const refresh = useCallback(async () => {
     const request = ++latestRef.current;
     const purchase = purchaseRef.current;
@@ -138,10 +115,17 @@ export function useSavedVoucher() {
         return result;
       }
 
-      const { vouchers: nextVouchers } =
-        await client.voucher.refreshSavedVouchers.mutate();
+      const refreshed = await client.voucher.refreshSavedVouchers.mutate({
+        all,
+      });
       if (request !== latestRef.current) return null;
+      const nextVouchers = refreshed.vouchers;
       setVouchers(nextVouchers);
+      setSavedCount(refreshed.savedCount);
+      if (refreshed.removedCodes.length > 0) {
+        // Only cleanup: if it fails, the next refresh tries again.
+        removeCookieVouchers(refreshed.removedCodes).catch(() => undefined);
+      }
       const first = nextVouchers[0];
       if (!first) {
         setWarning(null);
@@ -158,13 +142,28 @@ export function useSavedVoucher() {
     } catch (error) {
       if (request !== latestRef.current) return null;
       setIsLoading(false);
-      if (!purchase && getVoucherLookupErrorCode(error) === "NOT_FOUND") {
-        await forget();
-        return null;
-      }
       throw error;
     }
-  }, [applyPrimaryResult, client, forget]);
+  }, [all, applyPrimaryResult, client]);
+
+  /** Removes one voucher from this browser. */
+  const forgetOne = useCallback(async (code: string) => {
+    await removeCookieVouchers([code]);
+    latestRef.current += 1;
+    if (purchaseRef.current?.code.toLowerCase() === code.toLowerCase()) {
+      purchaseRef.current = null;
+    }
+    setVouchers((current) =>
+      current.filter((item) => item.code.toLowerCase() !== code.toLowerCase()),
+    );
+    setSavedCount((count) => Math.max(count - 1, 0));
+    // Only one voucher is loaded here, so the next saved one has to be fetched.
+    if (!all) {
+      await refresh().catch((error: unknown) =>
+        setWarning(getVoucherLookupErrorMessage(error)),
+      );
+    }
+  }, [all, refresh]);
 
   /** Shows and saves a voucher that was just bought on this page. */
   const rememberPurchase = useCallback(
@@ -177,6 +176,7 @@ export function useSavedVoucher() {
         url: checkoutUrl,
         syncWarning: null,
       });
+      setSavedCount((count) => Math.min(count + 1, MAX_SAVED_VOUCHERS));
       await addCookieVoucher(access.code, access.phone);
     },
     [applyPrimaryResult],
@@ -210,6 +210,7 @@ export function useSavedVoucher() {
 
   return {
     vouchers,
+    savedCount,
     voucher,
     isLoading,
     warning,
@@ -217,6 +218,5 @@ export function useSavedVoucher() {
     rememberPurchase,
     confirm,
     forgetOne,
-    forget,
   };
 }
