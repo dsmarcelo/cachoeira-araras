@@ -117,19 +117,6 @@ export const voucherLookupSchema = z.object({
     }),
 });
 
-export const initialVoucherSchema = z.object({
-  name: z.string(),
-  phone: z.string(),
-  adults: z.coerce.number().gte(0).lte(20),
-  elderly: z.coerce.number().gte(0).lte(20),
-  adults_pool: z.coerce.number().gte(0).lte(20),
-  elderly_pool: z.coerce.number().gte(0).lte(20),
-  preference_id: z.string(),
-  payment_id: z.string().optional(),
-  code: z.string(),
-  intendedDate: z.date(),
-});
-
 export const referrerSchema = z.object({
   voucherCode: z.string(),
   referrer: z.string(),

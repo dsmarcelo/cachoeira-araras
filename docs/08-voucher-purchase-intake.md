@@ -169,6 +169,5 @@ node --import ts-node/register --test src/server/voucher-purchase-intake.test.ts
 
 ## Follow-up recomendado
 
-- Remover ou migrar callers antigos de `mercadopago.create` + `voucher.create`.
 - Decidir se `.pi/` deve ser excluido do lint ou incluido corretamente no projeto ESLint/TypeScript.
 - Considerar um alerta operacional para preferences criadas sem voucher persistido.
