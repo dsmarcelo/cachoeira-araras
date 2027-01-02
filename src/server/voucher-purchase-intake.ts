@@ -17,6 +17,7 @@ import {
   generateVoucherCode,
   type StartVoucherCheckoutInput,
   type StartVoucherCheckoutOptions,
+  withCheckoutFailureReporting,
 } from "@/server/voucher-purchase-intake-core";
 
 export type { StartVoucherCheckoutInput, StartVoucherCheckoutResult } from "@/server/voucher-purchase-intake-core";
@@ -25,59 +26,58 @@ export async function startVoucherCheckout(
   input: StartVoucherCheckoutInput,
   options: StartVoucherCheckoutOptions = {},
 ) {
-  try {
-    const intake = createVoucherPurchaseIntake({
-      createCheckoutPreference: createMercadoPagoCheckoutPreference,
-      createPendingVoucher: async (voucher) => {
-        return await db.voucher.create({
-          data: {
-            name: voucher.name,
-            phone: voucher.phone,
-            adults: voucher.adults,
-            elderly: voucher.elderly,
-            adults_pool: voucher.adults_pool,
-            elderly_pool: voucher.elderly_pool,
-            code: voucher.code,
-            price: voucher.price,
-            valid: false,
-            status: "pending",
-            preference_id: voucher.preferenceId,
-            expires_at: voucher.expiresAt,
-          },
-        });
-      },
-      createReferrerAttribution: async (referrer) => {
-        return await db.referrer.create({
-          data: referrer,
-        });
-      },
-      findVoucherByCode: async (code) => {
-        return await db.voucher.findFirst({
-          where: {
-            code,
-          },
-          select: {
-            code: true,
-          },
-        });
-      },
-      generateCode: generateVoucherCode,
-      getSettings: getAllSettings,
-      isUniqueConstraintError,
-    });
+  const intake = createVoucherPurchaseIntake({
+    createCheckoutPreference: createMercadoPagoCheckoutPreference,
+    createPendingVoucher: async (voucher) => {
+      return await db.voucher.create({
+        data: {
+          name: voucher.name,
+          phone: voucher.phone,
+          adults: voucher.adults,
+          elderly: voucher.elderly,
+          adults_pool: voucher.adults_pool,
+          elderly_pool: voucher.elderly_pool,
+          code: voucher.code,
+          price: voucher.price,
+          valid: false,
+          status: "pending",
+          preference_id: voucher.preferenceId,
+          expires_at: voucher.expiresAt,
+        },
+      });
+    },
+    createReferrerAttribution: async (referrer) => {
+      return await db.referrer.create({
+        data: referrer,
+      });
+    },
+    findVoucherByCode: async (code) => {
+      return await db.voucher.findFirst({
+        where: {
+          code,
+        },
+        select: {
+          code: true,
+        },
+      });
+    },
+    generateCode: generateVoucherCode,
+    getSettings: getAllSettings,
+    isUniqueConstraintError,
+  });
 
-    return await intake(input, options);
-  } catch (error) {
-    capturePaymentFlowException(error, "create_preference", {
-      adults: input.adults,
-      elderly: input.elderly,
-      adults_pool: input.adults_pool,
-      elderly_pool: input.elderly_pool,
-      intendedDate: input.intendedDate,
-      testMode: input.testMode,
-    });
-    throw error;
-  }
+  return await withCheckoutFailureReporting(
+    () => intake(input, options),
+    (error) =>
+      capturePaymentFlowException(error, "create_preference", {
+        adults: input.adults,
+        elderly: input.elderly,
+        adults_pool: input.adults_pool,
+        elderly_pool: input.elderly_pool,
+        intendedDate: input.intendedDate,
+        testMode: input.testMode,
+      }),
+  );
 }
 
 function createMercadoPagoClient(idempotencyKey: string) {

@@ -88,6 +88,8 @@ O que é monitorado:
 
 Importante: dados pessoais do comprador não são enviados ao Sentry.
 
+A escolha de uma data desativada pelo responsável é uma rejeição esperada: o comprador vê a mensagem de data indisponível e nada é enviado ao Sentry.
+
 ### 2) Busca de preferência e pagamento no Mercado Pago
 
 Arquivo:
