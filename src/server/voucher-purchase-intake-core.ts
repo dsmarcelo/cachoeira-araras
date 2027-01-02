@@ -3,7 +3,10 @@ import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 
 import type { SettingValueMap } from "../lib/settings";
-import { validateVoucherPurchase } from "./voucher-purchase.ts";
+import {
+  UnavailableVisitDateError,
+  validateVoucherPurchase,
+} from "./voucher-purchase.ts";
 
 export interface StartVoucherCheckoutInput {
   name: string;
@@ -83,6 +86,22 @@ interface VoucherPurchaseIntakeDeps {
 }
 
 const maxVoucherCodeAttempts = 10;
+
+/**
+ * Runs a checkout and reports its failure, except when the chosen date was
+ * disabled by the owner. Every error still reaches the caller unchanged.
+ */
+export async function withCheckoutFailureReporting<T>(
+  checkout: () => Promise<T>,
+  report: (error: unknown) => void,
+): Promise<T> {
+  try {
+    return await checkout();
+  } catch (error) {
+    if (!(error instanceof UnavailableVisitDateError)) report(error);
+    throw error;
+  }
+}
 
 export function createVoucherPurchaseIntake(deps: VoucherPurchaseIntakeDeps) {
   const logger = deps.logger ?? console;

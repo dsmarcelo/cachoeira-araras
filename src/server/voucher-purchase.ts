@@ -21,6 +21,16 @@ export interface VoucherPurchaseValidationResult {
   price: number;
 }
 
+/**
+ * The customer picked a date the owner disabled. Checkout uses this type to keep
+ * the rejection out of error reporting.
+ */
+export class UnavailableVisitDateError extends TRPCError {
+  constructor() {
+    super({ code: "BAD_REQUEST", message: "Data de visita indisponível." });
+  }
+}
+
 type QuantityKey = keyof Pick<
   VoucherPurchaseInput,
   "adults" | "elderly" | "adults_pool" | "elderly_pool"
@@ -198,10 +208,7 @@ function validateIntendedDate(
   }
 
   if (options.settings["disabled.days"].includes(visitKey)) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "Data de visita indisponível.",
-    });
+    throw new UnavailableVisitDateError();
   }
 }
 
