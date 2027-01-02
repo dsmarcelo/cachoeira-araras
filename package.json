@@ -21,7 +21,7 @@
     "password:hash": "node --disable-warning=ExperimentalWarning scripts/generateAdminPasswordHash.ts",
     "postinstall": "prisma generate",
     "lint": "eslint .",
-    "test:webhook": "node --import ts-node/register --test src/server/mercadopago-webhook.test.ts",
+    "test:webhook": "node --import ts-node/register --test src/server/mercadopago-webhook.test.ts src/server/database-read-retry.test.ts",
     "test:payment-sync": "node --import ts-node/register --test src/server/voucher-payment-confirmation.test.ts src/server/voucher-payment-sync.test.ts",
     "test:visit-date": "node --import ts-node/register --test src/server/voucher-visit-date.test.ts",
     "test:voucher-access": "node --import ts-node/register --test src/server/voucher-public-access.test.ts src/lib/voucher/saved-voucher.test.ts src/lib/voucher/lookup-result.test.ts src/lib/voucher/image-url.test.ts src/lib/sentry/request-privacy.test.ts",
