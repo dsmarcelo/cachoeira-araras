@@ -5,6 +5,7 @@ Ao retornar do checkout ou abrir o voucher, o servidor consulta a preferência e
 ## Decisões
 
 - A mesma confirmação atômica atende webhook e recuperação nas telas. A atualização compara o status e o pagamento previamente lidos; apenas a transição vencedora solicita eventos de conversão.
+- No webhook, se o banco estiver inacessível, a leitura do voucher é tentada até três vezes. A atualização e os eventos de conversão nunca são repetidos na mesma entrega. Se as tentativas se esgotarem, o webhook responde 500 e a recuperação nas telas continua disponível.
 - O servidor consulta pelo pagamento conhecido; quando necessário, pesquisa pagamentos aprovados por `external_reference`. A busca é restrita ao código e aos dez resultados mais recentes. Múltiplas aprovações são registradas para análise.
 - `expires_at` é a data da visita (pode estar salva à meia-noite de Brasília): o voucher permanece confirmável durante todo esse dia em `America/Sao_Paulo` e vence só na virada para o dia seguinte. A confirmação e o cron (`voucher-maintenance.ts`) usam essa mesma regra (`voucher-expiry.ts`).
 - Vouchers utilizados, expirados e excluídos não são reativados automaticamente. Estornos e chargebacks não fazem parte desta mudança.
